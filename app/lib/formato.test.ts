@@ -78,6 +78,13 @@ describe("ordenarTallas", () => {
       "XXL",
     ]);
   });
+
+  it("conserva 'Medida única' y 'Talla única' al final cuando incluirUnicas es true", () => {
+    const resultado = ordenarTallas(["Talla única", "42", "Medida única", "38"], {
+      incluirUnicas: true,
+    });
+    expect(resultado).toEqual(["38", "42", "Medida única", "Talla única"]);
+  });
 });
 
 describe("resumirDescripcion", () => {

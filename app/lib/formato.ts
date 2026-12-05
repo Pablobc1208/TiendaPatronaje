@@ -77,16 +77,17 @@ function clasificarTalla(talla: string): InformacionClasificacionTalla {
 }
 
 /**
- * Ordena las tallas para los chips del catálogo según la convención de la tienda:
+ * Ordena las tallas según la convención de la tienda:
  * 1. Numéricas de menor a mayor (36, 38...)
  * 2. Curvy por número (46 curvy, 48 curvy...)
  * 3. Letras en orden de confección (XS, S, M, L, XL, XXL)
- * Excluye "Medida única" y "Talla única".
+ * 4. Otras (como "Medida única" o "Talla única") al final
+ * Por defecto excluye "Medida única" y "Talla única" (chips del catálogo); con `incluirUnicas: true` las conserva.
  */
-export function ordenarTallas(tallas: string[]): string[] {
-  const tallasValidas = tallas.filter(esTallaValidaParaChip);
+export function ordenarTallas(tallas: string[], opciones?: { incluirUnicas?: boolean }): string[] {
+  const tallasFiltradas = opciones?.incluirUnicas ? [...tallas] : tallas.filter(esTallaValidaParaChip);
 
-  return tallasValidas.sort((a, b) => {
+  return tallasFiltradas.sort((a, b) => {
     const infoA = clasificarTalla(a);
     const infoB = clasificarTalla(b);
 

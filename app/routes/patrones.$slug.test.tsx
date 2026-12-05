@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { PatronConRelaciones } from "~/lib/catalogo.servidor";
@@ -245,5 +245,72 @@ describe("Ficha de patrón (T16 - AC 5.1: meta y Open Graph)", () => {
       { title: "Patrón no encontrado | Clemen Corbacho Patronaje" },
       { name: "robots", content: "noindex" },
     ]);
+  });
+});
+
+describe("Ficha de patrón (T17 - AC 5.3 y AC 5.4: Selector de tallas y bloque de compra)", () => {
+  const patronVariasTallas: PatronConRelaciones = {
+    ...patronMock,
+    variantes: [
+      {
+        id: "v-42",
+        producto_id: "p-1",
+        talla: "42",
+        precio_centimos: 1250,
+        hojas_a4: null,
+        medidas: null,
+        creada_en: "2026-11-20T10:00:00Z",
+      },
+      {
+        id: "v-38",
+        producto_id: "p-1",
+        talla: "38",
+        precio_centimos: 1050,
+        hojas_a4: null,
+        medidas: null,
+        creada_en: "2026-11-20T10:00:00Z",
+      },
+    ],
+    precio_desde_centimos: 1050,
+  };
+
+  it("con varias tallas muestra 'Desde <precio mínimo>' sin preseleccionar y actualiza el precio al elegir talla", () => {
+    render(<FichaPatron loaderData={{ patron: patronVariasTallas }} />);
+
+    expect(screen.getByText("Desde 10,50 €")).toBeInTheDocument();
+    expect(screen.getByText("IVA incluido")).toBeInTheDocument();
+
+    const radio38 = screen.getByRole("radio", { name: "38" });
+    const radio42 = screen.getByRole("radio", { name: "42" });
+    expect(radio38).toHaveAttribute("aria-checked", "false");
+    expect(radio42).toHaveAttribute("aria-checked", "false");
+
+    fireEvent.click(radio42);
+
+    expect(radio42).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText("12,50 €")).toBeInTheDocument();
+    expect(screen.queryByText(/Desde/i)).toBeNull();
+  });
+
+  it("con una sola talla no muestra selector y muestra directamente su precio", () => {
+    render(<FichaPatron loaderData={{ patron: patronMock }} />);
+
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.getByText(/Talla:/i)).toBeInTheDocument();
+    expect(screen.getByText("42")).toBeInTheDocument();
+    expect(screen.getByText("12,50 €")).toBeInTheDocument();
+    expect(screen.queryByText(/Desde/i)).toBeNull();
+  });
+
+  it("muestra el botón 'Añadir al carrito' deshabilitado y los avisos informativos de AC 5.4", () => {
+    render(<FichaPatron loaderData={{ patron: patronMock }} />);
+
+    const boton = screen.getByRole("button", { name: "Añadir al carrito" });
+    expect(boton).toBeDisabled();
+    expect(boton).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Muy pronto podrás comprar aquí")).toBeInTheDocument();
+    expect(
+      screen.getByText("Recibirás el patrón en PDF en tu correo nada más pagar, junto con la factura"),
+    ).toBeInTheDocument();
   });
 });

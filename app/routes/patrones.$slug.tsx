@@ -1,14 +1,16 @@
-import type { JSX } from "react";
+import { useState, type JSX } from "react";
 import { data, isRouteErrorResponse } from "react-router";
 
-import { EnlaceBoton } from "~/componentes/Boton";
+import { Boton, EnlaceBoton } from "~/componentes/Boton";
 import { Etiqueta } from "~/componentes/Etiqueta";
 import { ImagenPatron } from "~/componentes/ImagenPatron";
 import { MigasDePan } from "~/componentes/MigasDePan";
+import { SelectorTalla } from "~/componentes/SelectorTalla";
 import type { PatronConRelaciones } from "~/lib/catalogo.servidor";
 import { obtenerPatronPorSlug } from "~/lib/catalogo.servidor";
 import { contextoCloudflare } from "~/lib/contexto";
 import { resumirDescripcion } from "~/lib/formato";
+import { formatearPrecio } from "~/lib/precios";
 import { crearClienteSupabaseServidor } from "~/lib/supabase.servidor";
 
 import type { Route } from "./+types/patrones.$slug";
@@ -72,6 +74,59 @@ export async function loader({
   return data({ patron }, { headers: cabeceras });
 }
 
+function PrecioPatron({
+  precioCentimos,
+  esDesde,
+}: {
+  precioCentimos: number;
+  esDesde: boolean;
+}): JSX.Element {
+  return (
+    <p className="flex flex-wrap items-baseline gap-2">
+      <span className="text-2xl font-bold text-terracota">
+        {esDesde ? `Desde ${formatearPrecio(precioCentimos)}` : formatearPrecio(precioCentimos)}
+      </span>
+      <span className="text-sm text-tinta-suave">IVA incluido</span>
+    </p>
+  );
+}
+
+function AccionCompraInformativa(): JSX.Element {
+  return (
+    <div className="space-y-3 pt-1">
+      <Boton type="button" variante="principal" anchoCompleto disabled aria-disabled="true">
+        Añadir al carrito
+      </Boton>
+      <p className="text-center text-sm font-medium text-tinta-suave">Muy pronto podrás comprar aquí</p>
+      <p className="rounded-tarjeta bg-salvia-claro px-4 py-3 text-sm text-tinta">
+        Recibirás el patrón en PDF en tu correo nada más pagar, junto con la factura
+      </p>
+    </div>
+  );
+}
+
+function BloqueCompraPatron({ patron }: { patron: PatronConRelaciones }): JSX.Element {
+  const { variantes } = patron;
+  const [tallaSeleccionada, setTallaSeleccionada] = useState<string | null>(() =>
+    variantes.length === 1 ? variantes[0]!.talla : null,
+  );
+
+  const varianteActual = variantes.find((v) => v.talla === tallaSeleccionada);
+  const precioMostrado = varianteActual ? varianteActual.precio_centimos : patron.precio_desde_centimos;
+
+  return (
+    <div className="space-y-5 border-t border-hilo pt-5">
+      <PrecioPatron precioCentimos={precioMostrado} esDesde={!varianteActual} />
+      <SelectorTalla
+        variantes={variantes}
+        tallaSeleccionada={tallaSeleccionada}
+        alSeleccionarTalla={setTallaSeleccionada}
+      />
+      <AccionCompraInformativa />
+    </div>
+  );
+}
+
 function DetalleBasicoPatron({ patron }: { patron: PatronConRelaciones }): JSX.Element {
   return (
     <div className="grid gap-8 md:grid-cols-2 md:items-start">
@@ -82,6 +137,7 @@ function DetalleBasicoPatron({ patron }: { patron: PatronConRelaciones }): JSX.E
         {patron.descripcion && (
           <p className="text-base leading-relaxed text-tinta-suave">{patron.descripcion}</p>
         )}
+        <BloqueCompraPatron key={patron.id} patron={patron} />
       </div>
     </div>
   );
