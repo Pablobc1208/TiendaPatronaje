@@ -434,3 +434,47 @@ describe("Catálogo (T13 - AC 4.2: noindex en búsquedas y combinación con filt
     );
   });
 });
+
+describe("Catálogo (T14 - AC 4.3: Estado sin resultados en búsqueda)", () => {
+  it("muestra 'No encontramos patrones para «término»' y enlace 'Ver todo el catálogo' a /patrones", () => {
+    renderizarCatalogo({
+      patrones: [],
+      categorias: categoriasMock,
+      tallasDisponibles: ["42"],
+      filtros: { busqueda: "terciopelo" },
+    });
+
+    expect(screen.getByText("No encontramos patrones para «terciopelo»")).toBeInTheDocument();
+    expect(screen.getByText("Revisa cómo lo has escrito o prueba con otra palabra.")).toBeInTheDocument();
+    const enlaceVerTodo = screen.getByRole("link", { name: "Ver todo el catálogo" });
+    expect(enlaceVerTodo).toHaveAttribute("href", "/patrones");
+  });
+
+  it("mantiene el mensaje por filtros (AC 3.4) cuando no hay búsqueda activa", () => {
+    renderizarCatalogo({
+      patrones: [],
+      categorias: categoriasMock,
+      tallasDisponibles: ["42"],
+      filtros: { categoria: "caballero", talla: "36" },
+    });
+
+    expect(
+      screen.getByText("No encontramos ningún patrón con los filtros seleccionados."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /quitar filtros/i })).toHaveAttribute("href", "/patrones");
+  });
+
+  it("escapa etiquetas HTML y caracteres especiales mostrándolos como texto literal", () => {
+    const terminoEspecial = '<script>alert("xss")</script> & <b>"seda"</b>';
+    const { container } = renderizarCatalogo({
+      patrones: [],
+      categorias: categoriasMock,
+      tallasDisponibles: ["42"],
+      filtros: { busqueda: terminoEspecial },
+    });
+
+    expect(screen.getByText(`No encontramos patrones para «${terminoEspecial}»`)).toBeInTheDocument();
+    expect(container.querySelector("script")).toBeNull();
+    expect(container.querySelector("b")).toBeNull();
+  });
+});

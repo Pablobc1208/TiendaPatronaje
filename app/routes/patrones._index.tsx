@@ -140,6 +140,21 @@ function BarraFiltros({ tallas, filtros }: PropsBarraFiltros): JSX.Element {
   );
 }
 
+function EstadoVacioCatalogo({ busqueda }: { busqueda?: string }): JSX.Element {
+  if (busqueda) {
+    return (
+      <EstadoSinResultados
+        mensaje={`No encontramos patrones para «${busqueda}»`}
+        subtexto="Revisa cómo lo has escrito o prueba con otra palabra."
+        textoBoton="Ver todo el catálogo"
+        href="/patrones"
+      />
+    );
+  }
+
+  return <EstadoSinResultados />;
+}
+
 export interface PropsCatalogoPatrones {
   loaderData?: DatosCatalogo;
 }
@@ -156,7 +171,11 @@ export default function CatalogoPatrones({ loaderData }: PropsCatalogoPatrones):
       <Buscador filtros={filtros} />
       <PestaniasCategorias categorias={categorias} filtros={filtros} />
       <BarraFiltros tallas={tallasDisponibles} filtros={filtros} />
-      {patrones.length === 0 ? <EstadoSinResultados /> : <CuadriculaPatrones patrones={patrones} />}
+      {patrones.length === 0 ? (
+        <EstadoVacioCatalogo busqueda={filtros.busqueda} />
+      ) : (
+        <CuadriculaPatrones patrones={patrones} />
+      )}
     </main>
   );
 }
