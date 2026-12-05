@@ -314,3 +314,50 @@ describe("Ficha de patrón (T17 - AC 5.3 y AC 5.4: Selector de tallas y bloque d
     ).toBeInTheDocument();
   });
 });
+
+describe("Ficha de patrón (T18 - AC 5.5: Datos técnicos por patrón y talla)", () => {
+  it("actualiza hojas A4 y la fila de medidas al elegir una talla en la ficha", () => {
+    const patronCompleto: PatronConRelaciones = {
+      ...patronMock,
+      nivel: "Fácil",
+      margen_costura: false,
+      tela_recomendada: "Popelín de algodón",
+      metraje: "2,2 m",
+      variantes: [
+        {
+          id: "v-38",
+          producto_id: "p-1",
+          talla: "38",
+          precio_centimos: 1200,
+          hojas_a4: 24,
+          medidas: { cintura: 72, largo_desde_cintura: 102 },
+          creada_en: "2026-11-20T10:00:00Z",
+        },
+        {
+          id: "v-42",
+          producto_id: "p-1",
+          talla: "42",
+          precio_centimos: 1200,
+          hojas_a4: 28,
+          medidas: { cintura: 80, largo_desde_cintura: 105 },
+          creada_en: "2026-11-20T10:00:00Z",
+        },
+      ],
+      precio_desde_centimos: 1200,
+    };
+
+    render(<FichaPatron loaderData={{ patron: patronCompleto }} />);
+
+    // Sin talla elegida: ambas filas en tabla
+    expect(screen.getByRole("heading", { level: 2, name: "Detalles del patrón" })).toBeInTheDocument();
+    expect(screen.getByText("No incluye margen de costura")).toBeInTheDocument();
+    expect(screen.getByText("72 cm")).toBeInTheDocument();
+    expect(screen.getByText("80 cm")).toBeInTheDocument();
+
+    // Al pulsar talla 42: muestra 28 hojas y solo las medidas de la 42
+    fireEvent.click(screen.getByRole("radio", { name: "42" }));
+    expect(screen.getByText("28 hojas")).toBeInTheDocument();
+    expect(screen.getByText("105 cm")).toBeInTheDocument();
+    expect(screen.queryByText("72 cm")).toBeNull();
+  });
+});

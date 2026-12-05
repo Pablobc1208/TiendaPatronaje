@@ -1,18 +1,7 @@
 import type { JSX } from "react";
 
 import type { VarianteProducto } from "~/lib/catalogo.servidor";
-import { ordenarTallas } from "~/lib/formato";
-
-function ordenarVariantes(variantes: VarianteProducto[]): VarianteProducto[] {
-  const tallasOrdenadas = ordenarTallas(
-    variantes.map((v) => v.talla),
-    { incluirUnicas: true },
-  );
-  const mapaPorTalla = new Map(variantes.map((v) => [v.talla, v]));
-  return tallasOrdenadas
-    .map((talla) => mapaPorTalla.get(talla))
-    .filter((v): v is VarianteProducto => v !== undefined);
-}
+import { ordenarPorTalla } from "~/lib/formato";
 
 interface PropsBotonTalla {
   talla: string;
@@ -67,7 +56,7 @@ export function SelectorTalla({
     );
   }
 
-  const variantesOrdenadas = ordenarVariantes(variantes);
+  const variantesOrdenadas = ordenarPorTalla(variantes);
 
   return (
     <fieldset className="space-y-2">

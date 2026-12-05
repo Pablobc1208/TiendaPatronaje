@@ -104,6 +104,18 @@ export function ordenarTallas(tallas: string[], opciones?: { incluirUnicas?: boo
 }
 
 /**
+ * Ordena objetos que tienen una propiedad `talla` usando `ordenarTallas` (incluyendo tallas únicas).
+ */
+export function ordenarPorTalla<T extends { talla: string }>(elementos: T[]): T[] {
+  const orden = ordenarTallas(
+    elementos.map((item) => item.talla),
+    { incluirUnicas: true },
+  );
+  const mapaPorTalla = new Map(elementos.map((item) => [item.talla, item]));
+  return orden.map((talla) => mapaPorTalla.get(talla)).filter((item): item is T => item !== undefined);
+}
+
+/**
  * Convierte un texto (posiblemente con HTML) en texto plano y lo recorta
  * a un máximo de caracteres sin partir palabras, añadiendo "…" si se trunca.
  */

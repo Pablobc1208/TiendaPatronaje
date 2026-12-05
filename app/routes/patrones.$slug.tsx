@@ -2,6 +2,7 @@ import { useState, type JSX } from "react";
 import { data, isRouteErrorResponse } from "react-router";
 
 import { Boton, EnlaceBoton } from "~/componentes/Boton";
+import { DatosTecnicos } from "~/componentes/DatosTecnicos";
 import { Etiqueta } from "~/componentes/Etiqueta";
 import { ImagenPatron } from "~/componentes/ImagenPatron";
 import { MigasDePan } from "~/componentes/MigasDePan";
@@ -105,12 +106,16 @@ function AccionCompraInformativa(): JSX.Element {
   );
 }
 
-function BloqueCompraPatron({ patron }: { patron: PatronConRelaciones }): JSX.Element {
+function BloqueCompraPatron({
+  patron,
+  tallaSeleccionada,
+  alSeleccionarTalla,
+}: {
+  patron: PatronConRelaciones;
+  tallaSeleccionada: string | null;
+  alSeleccionarTalla: (talla: string) => void;
+}): JSX.Element {
   const { variantes } = patron;
-  const [tallaSeleccionada, setTallaSeleccionada] = useState<string | null>(() =>
-    variantes.length === 1 ? variantes[0]!.talla : null,
-  );
-
   const varianteActual = variantes.find((v) => v.talla === tallaSeleccionada);
   const precioMostrado = varianteActual ? varianteActual.precio_centimos : patron.precio_desde_centimos;
 
@@ -120,14 +125,22 @@ function BloqueCompraPatron({ patron }: { patron: PatronConRelaciones }): JSX.El
       <SelectorTalla
         variantes={variantes}
         tallaSeleccionada={tallaSeleccionada}
-        alSeleccionarTalla={setTallaSeleccionada}
+        alSeleccionarTalla={alSeleccionarTalla}
       />
       <AccionCompraInformativa />
     </div>
   );
 }
 
-function DetalleBasicoPatron({ patron }: { patron: PatronConRelaciones }): JSX.Element {
+function DetalleBasicoPatron({
+  patron,
+  tallaSeleccionada,
+  alSeleccionarTalla,
+}: {
+  patron: PatronConRelaciones;
+  tallaSeleccionada: string | null;
+  alSeleccionarTalla: (talla: string) => void;
+}): JSX.Element {
   return (
     <div className="grid gap-8 md:grid-cols-2 md:items-start">
       <ImagenPatron alt={patron.nombre} className="rounded-tarjeta border border-hilo" />
@@ -137,9 +150,30 @@ function DetalleBasicoPatron({ patron }: { patron: PatronConRelaciones }): JSX.E
         {patron.descripcion && (
           <p className="text-base leading-relaxed text-tinta-suave">{patron.descripcion}</p>
         )}
-        <BloqueCompraPatron key={patron.id} patron={patron} />
+        <BloqueCompraPatron
+          patron={patron}
+          tallaSeleccionada={tallaSeleccionada}
+          alSeleccionarTalla={alSeleccionarTalla}
+        />
       </div>
     </div>
+  );
+}
+
+function ContenidoFichaPatron({ patron }: { patron: PatronConRelaciones }): JSX.Element {
+  const [tallaSeleccionada, setTallaSeleccionada] = useState<string | null>(() =>
+    patron.variantes.length === 1 ? patron.variantes[0]!.talla : null,
+  );
+
+  return (
+    <>
+      <DetalleBasicoPatron
+        patron={patron}
+        tallaSeleccionada={tallaSeleccionada}
+        alSeleccionarTalla={setTallaSeleccionada}
+      />
+      <DatosTecnicos patron={patron} tallaSeleccionada={tallaSeleccionada} />
+    </>
   );
 }
 
@@ -148,7 +182,7 @@ export interface PropsFichaPatron {
 }
 
 /**
- * Ficha básica de producto (T15). Migas de pan, selector de tallas, datos técnicos y relacionados en T16-T19.
+ * Ficha de producto (T15-T18). Relacionados en T19.
  */
 export default function FichaPatron({ loaderData }: PropsFichaPatron): JSX.Element {
   if (!loaderData?.patron) {
@@ -156,9 +190,9 @@ export default function FichaPatron({ loaderData }: PropsFichaPatron): JSX.Eleme
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto min-h-screen w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
       <MigasDePan categoria={loaderData.patron.categoria} nombrePatron={loaderData.patron.nombre} />
-      <DetalleBasicoPatron patron={loaderData.patron} />
+      <ContenidoFichaPatron key={loaderData.patron.id} patron={loaderData.patron} />
     </main>
   );
 }
