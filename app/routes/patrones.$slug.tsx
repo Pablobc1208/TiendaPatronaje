@@ -7,10 +7,11 @@ import { Etiqueta } from "~/componentes/Etiqueta";
 import { ImagenPatron } from "~/componentes/ImagenPatron";
 import { MigasDePan } from "~/componentes/MigasDePan";
 import { SelectorTalla } from "~/componentes/SelectorTalla";
+import { TarjetaProducto } from "~/componentes/TarjetaProducto";
 import type { PatronConRelaciones } from "~/lib/catalogo.servidor";
-import { obtenerPatronPorSlug } from "~/lib/catalogo.servidor";
+import { obtenerPatronPorSlug, obtenerPatronesRelacionados } from "~/lib/catalogo.servidor";
 import { contextoCloudflare } from "~/lib/contexto";
-import { resumirDescripcion } from "~/lib/formato";
+import { formatearResumenTallas, resumirDescripcion } from "~/lib/formato";
 import { formatearPrecio } from "~/lib/precios";
 import { crearClienteSupabaseServidor } from "~/lib/supabase.servidor";
 
@@ -18,6 +19,7 @@ import type { Route } from "./+types/patrones.$slug";
 
 export interface DatosFichaPatron {
   patron: PatronConRelaciones;
+  relacionados: PatronConRelaciones[];
 }
 
 function obtenerDescripcionMeta(patron: PatronConRelaciones): string {
@@ -54,6 +56,18 @@ export function headers({ loaderHeaders, errorHeaders }: Route.HeadersArgs): Hea
   return errorHeaders ?? loaderHeaders;
 }
 
+async function cargarRelacionadosSeguro(
+  supabase: ReturnType<typeof crearClienteSupabaseServidor>["supabase"],
+  patron: PatronConRelaciones,
+): Promise<PatronConRelaciones[]> {
+  try {
+    return await obtenerPatronesRelacionados(supabase, patron.categoria_id, patron.id, 4);
+  } catch (error) {
+    console.error("No se pudieron cargar los patrones relacionados:", error);
+    return [];
+  }
+}
+
 /**
  * Carga la ficha de un patrón activo a partir de su slug. Responde 404 si no existe o está inactivo.
  */
@@ -72,7 +86,9 @@ export async function loader({
     throw data(null, { status: 404, headers: cabeceras });
   }
 
-  return data({ patron }, { headers: cabeceras });
+  const relacionados = await cargarRelacionadosSeguro(supabase, patron);
+
+  return data({ patron, relacionados }, { headers: cabeceras });
 }
 
 function PrecioPatron({
@@ -177,22 +193,60 @@ function ContenidoFichaPatron({ patron }: { patron: PatronConRelaciones }): JSX.
   );
 }
 
+function CuadriculaRelacionados({ relacionados }: { relacionados: PatronConRelaciones[] }): JSX.Element {
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6 lg:grid-cols-4">
+      {relacionados.slice(0, 4).map((patron) => (
+        <TarjetaProducto
+          key={patron.id}
+          nombre={patron.nombre}
+          precioDesdeCentimos={patron.precio_desde_centimos}
+          tallas={formatearResumenTallas(patron.variantes)}
+          nivel={patron.nivel ?? undefined}
+          enlace={`/patrones/${patron.slug}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function SeccionRelacionados({ relacionados }: { relacionados: PatronConRelaciones[] }): JSX.Element | null {
+  if (relacionados.length === 0) {
+    return null;
+  }
+
+  return (
+    <section aria-labelledby="titulo-relacionados" className="space-y-6 border-t border-hilo pt-8">
+      <h2 id="titulo-relacionados" className="text-2xl font-bold text-tinta">
+        También te puede gustar
+      </h2>
+      <CuadriculaRelacionados relacionados={relacionados} />
+    </section>
+  );
+}
+
 export interface PropsFichaPatron {
-  loaderData?: DatosFichaPatron;
+  loaderData?: {
+    patron: PatronConRelaciones;
+    relacionados?: PatronConRelaciones[];
+  };
 }
 
 /**
- * Ficha de producto (T15-T18). Relacionados en T19.
+ * Ficha completa de producto (AC 5.1-5.7).
  */
 export default function FichaPatron({ loaderData }: PropsFichaPatron): JSX.Element {
   if (!loaderData?.patron) {
     return <></>;
   }
 
+  const relacionados = loaderData.relacionados ?? [];
+
   return (
     <main className="mx-auto min-h-screen w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
       <MigasDePan categoria={loaderData.patron.categoria} nombrePatron={loaderData.patron.nombre} />
       <ContenidoFichaPatron key={loaderData.patron.id} patron={loaderData.patron} />
+      <SeccionRelacionados relacionados={relacionados} />
     </main>
   );
 }

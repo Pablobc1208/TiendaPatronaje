@@ -53,6 +53,7 @@ describe("Ficha de patrón (T15 - AC 5.1 básico, AC 5.2)", () => {
       cabeceras: cabecerasSupabase,
     });
     vi.spyOn(catalogoServidor, "obtenerPatronPorSlug").mockResolvedValue(patronMock);
+    vi.spyOn(catalogoServidor, "obtenerPatronesRelacionados").mockResolvedValue([]);
 
     const respuesta = await loader({
       request: new Request("https://tiendapatronaje.es/patrones/vestido-flamenca-nejas"),
@@ -359,5 +360,85 @@ describe("Ficha de patrón (T18 - AC 5.5: Datos técnicos por patrón y talla)",
     expect(screen.getByText("28 hojas")).toBeInTheDocument();
     expect(screen.getByText("105 cm")).toBeInTheDocument();
     expect(screen.queryByText("72 cm")).toBeNull();
+  });
+});
+
+describe("Ficha de patrón (T19 - AC 5.6: Productos relacionados)", () => {
+  const crearRelacionado = (numero: number): PatronConRelaciones => ({
+    ...patronMock,
+    id: `rel-${numero}`,
+    nombre: `Patrón relacionado ${numero}`,
+    slug: `patron-relacionado-${numero}`,
+  });
+
+  it("el loader pide hasta 4 relacionados de la misma categoría excluyendo el patrón actual", async () => {
+    const relacionadosMock = [crearRelacionado(1), crearRelacionado(2)];
+
+    vi.spyOn(supabaseServidor, "crearClienteSupabaseServidor").mockReturnValue({
+      supabase: {} as unknown as supabaseServidor.ClienteSupabaseServidor["supabase"],
+      cabeceras: new Headers(),
+    });
+    vi.spyOn(catalogoServidor, "obtenerPatronPorSlug").mockResolvedValue(patronMock);
+    vi.spyOn(catalogoServidor, "obtenerPatronesRelacionados").mockResolvedValue(relacionadosMock);
+
+    const respuesta = await loader({
+      request: new Request("https://tiendapatronaje.es/patrones/vestido-flamenca-nejas"),
+      params: { slug: "vestido-flamenca-nejas" },
+      context: { get: vi.fn().mockReturnValue({ env: {} }) },
+    } as unknown as Parameters<typeof loader>[0]);
+
+    expect(catalogoServidor.obtenerPatronesRelacionados).toHaveBeenCalledWith(
+      expect.anything(),
+      "cat-1",
+      "p-1",
+      4,
+    );
+    expect(respuesta.data.relacionados).toEqual(relacionadosMock);
+  });
+
+  it("si falla la consulta de relacionados, registra el error y la ficha carga igual con lista vacía", async () => {
+    const consolaError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    vi.spyOn(supabaseServidor, "crearClienteSupabaseServidor").mockReturnValue({
+      supabase: {} as unknown as supabaseServidor.ClienteSupabaseServidor["supabase"],
+      cabeceras: new Headers(),
+    });
+    vi.spyOn(catalogoServidor, "obtenerPatronPorSlug").mockResolvedValue(patronMock);
+    vi.spyOn(catalogoServidor, "obtenerPatronesRelacionados").mockRejectedValue(
+      new Error("Error de conexión"),
+    );
+
+    const respuesta = await loader({
+      request: new Request("https://tiendapatronaje.es/patrones/vestido-flamenca-nejas"),
+      params: { slug: "vestido-flamenca-nejas" },
+      context: { get: vi.fn().mockReturnValue({ env: {} }) },
+    } as unknown as Parameters<typeof loader>[0]);
+
+    expect(respuesta.data.patron).toEqual(patronMock);
+    expect(respuesta.data.relacionados).toEqual([]);
+    expect(consolaError).toHaveBeenCalled();
+  });
+
+  it("pinta la sección 'También te puede gustar' con hasta 4 tarjetas enlazadas a su ficha", () => {
+    const cincoRelacionados = [1, 2, 3, 4, 5].map(crearRelacionado);
+
+    render(<FichaPatron loaderData={{ patron: patronMock, relacionados: cincoRelacionados }} />);
+
+    expect(screen.getByRole("heading", { level: 2, name: "También te puede gustar" })).toBeInTheDocument();
+
+    for (const num of [1, 2, 3, 4]) {
+      expect(screen.getByText(`Patrón relacionado ${num}`)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: new RegExp(`Patrón relacionado ${num}`) })).toHaveAttribute(
+        "href",
+        `/patrones/patron-relacionado-${num}`,
+      );
+    }
+    expect(screen.queryByText("Patrón relacionado 5")).toBeNull();
+  });
+
+  it("no pinta la sección de relacionados cuando la lista está vacía", () => {
+    render(<FichaPatron loaderData={{ patron: patronMock, relacionados: [] }} />);
+
+    expect(screen.queryByRole("heading", { level: 2, name: "También te puede gustar" })).toBeNull();
   });
 });
