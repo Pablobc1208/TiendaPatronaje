@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { esTallaValidaParaChip, formatearResumenTallas, ordenarTallas } from "./formato";
+import { esTallaValidaParaChip, formatearResumenTallas, ordenarTallas, resumirDescripcion } from "./formato";
 
 describe("formatearResumenTallas", () => {
   it("devuelve 'Consultar' cuando no hay variantes", () => {
@@ -77,5 +77,23 @@ describe("ordenarTallas", () => {
       "XL",
       "XXL",
     ]);
+  });
+});
+
+describe("resumirDescripcion", () => {
+  it("limpia etiquetas HTML y respeta textos cortos", () => {
+    expect(resumirDescripcion("<p>Patrón de <strong>falda</strong> cómoda.</p>")).toBe(
+      "Patrón de falda cómoda.",
+    );
+  });
+
+  it("recorta textos largos hasta el máximo sin partir palabras y añade '…'", () => {
+    const largo =
+      "Vestido camisero con cuello Mao o tirilla, tapeta delantera abotonada hasta la cintura, pinza en el pecho, muceta en espalda y manga francesa con puño para coser fácil.";
+    const resultado = resumirDescripcion(largo, 155);
+
+    expect(resultado.endsWith("…")).toBe(true);
+    expect(resultado.length).toBeLessThanOrEqual(155);
+    expect(resultado).not.toContain("coser");
   });
 });

@@ -44,7 +44,7 @@
 ## US5: Ficha detallada de producto con selector de tallas y datos técnicos
 
 - [<] [T15] Configurar la ruta dinámica `/patrones/:slug` en `app/routes.ts` y crear `app/routes/patrones.$slug.tsx` con su loader, respondiendo con código 404 en español si el slug no existe o está inactivo (`activo = false`), con tests en Vitest. (AC 5.1, 5.2)
-- [ ] [T16] Crear el componente `MigasDePan` (`Inicio > Categoría > Patrón`) y configurar `meta()` con title, description y Open Graph personalizados por patrón, con tests en Vitest. (AC 5.1)
+- [<] [T16] Crear el componente `MigasDePan` (`Inicio > Categoría > Patrón`) y configurar `meta()` con title, description y Open Graph personalizados por patrón, con tests en Vitest. (AC 5.1)
 - [ ] [T17] Crear el componente `SelectorTalla` (botones interactivos con precio individual por talla o preselección automática si solo hay una) y el bloque de compra informativo (precio con "IVA incluido", botón deshabilitado "Muy pronto podrás comprar aquí" y aviso de entrega en PDF y factura), con tests en Vitest. (AC 5.3, 5.4)
 - [ ] [T18] Implementar la sección de especificaciones técnicas opcionales en la ficha (dificultad, margen de costura destacado Sí/No, hojas A4, tela recomendada, metraje y medidas en JSONB), ocultando los campos no indicados, con tests en Vitest. (AC 5.5)
 - [ ] [T19] Implementar la sección de productos relacionados al pie de la ficha mostrando hasta 4 patrones activos de la misma categoría mediante `TarjetaProducto`, con tests en Vitest. (AC 5.6)

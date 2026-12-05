@@ -101,3 +101,23 @@ export function ordenarTallas(tallas: string[]): string[] {
     return infoA.texto.localeCompare(infoB.texto, "es", { sensitivity: "base" });
   });
 }
+
+/**
+ * Convierte un texto (posiblemente con HTML) en texto plano y lo recorta
+ * a un máximo de caracteres sin partir palabras, añadiendo "…" si se trunca.
+ */
+export function resumirDescripcion(texto: string, maximo: number = 155): string {
+  const plano = texto
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (plano.length <= maximo) {
+    return plano;
+  }
+
+  const recorte = plano.slice(0, maximo - 1);
+  const ultimoEspacio = recorte.lastIndexOf(" ");
+  const base = ultimoEspacio > 0 ? recorte.slice(0, ultimoEspacio).trimEnd() : recorte;
+  return `${base}…`;
+}

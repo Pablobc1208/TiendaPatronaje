@@ -4,15 +4,47 @@ import { data, isRouteErrorResponse } from "react-router";
 import { EnlaceBoton } from "~/componentes/Boton";
 import { Etiqueta } from "~/componentes/Etiqueta";
 import { ImagenPatron } from "~/componentes/ImagenPatron";
+import { MigasDePan } from "~/componentes/MigasDePan";
 import type { PatronConRelaciones } from "~/lib/catalogo.servidor";
 import { obtenerPatronPorSlug } from "~/lib/catalogo.servidor";
 import { contextoCloudflare } from "~/lib/contexto";
+import { resumirDescripcion } from "~/lib/formato";
 import { crearClienteSupabaseServidor } from "~/lib/supabase.servidor";
 
 import type { Route } from "./+types/patrones.$slug";
 
 export interface DatosFichaPatron {
   patron: PatronConRelaciones;
+}
+
+function obtenerDescripcionMeta(patron: PatronConRelaciones): string {
+  const resumida = patron.descripcion ? resumirDescripcion(patron.descripcion, 155) : "";
+  if (resumida !== "") {
+    return resumida;
+  }
+  return `Patrón de costura en PDF «${patron.nombre}» de la categoría ${patron.categoria.nombre} por Clemen Corbacho.`;
+}
+
+export function meta({ loaderData }: Route.MetaArgs): Route.MetaDescriptors {
+  if (!loaderData?.patron) {
+    return [
+      { title: "Patrón no encontrado | Clemen Corbacho Patronaje" },
+      { name: "robots", content: "noindex" },
+    ];
+  }
+
+  const { patron } = loaderData;
+  const titulo = `${patron.nombre} | Clemen Corbacho Patronaje`;
+  const descripcion = obtenerDescripcionMeta(patron);
+
+  return [
+    { title: titulo },
+    { name: "description", content: descripcion },
+    { property: "og:title", content: titulo },
+    { property: "og:description", content: descripcion },
+    { property: "og:type", content: "product" },
+    { property: "og:url", content: `/patrones/${patron.slug}` },
+  ];
 }
 
 export function headers({ loaderHeaders, errorHeaders }: Route.HeadersArgs): Headers {
@@ -68,7 +100,8 @@ export default function FichaPatron({ loaderData }: PropsFichaPatron): JSX.Eleme
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto min-h-screen w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <MigasDePan categoria={loaderData.patron.categoria} nombrePatron={loaderData.patron.nombre} />
       <DetalleBasicoPatron patron={loaderData.patron} />
     </main>
   );

@@ -5,7 +5,7 @@ import type { PatronConRelaciones } from "~/lib/catalogo.servidor";
 import * as catalogoServidor from "~/lib/catalogo.servidor";
 import * as supabaseServidor from "~/lib/supabase.servidor";
 
-import FichaPatron, { ErrorBoundary, headers, loader } from "./patrones.$slug";
+import FichaPatron, { ErrorBoundary, headers, loader, meta } from "./patrones.$slug";
 
 const patronMock: PatronConRelaciones = {
   id: "p-1",
@@ -153,11 +153,17 @@ describe("Ficha de patrón (T15 - AC 5.1 básico, AC 5.2)", () => {
     );
   });
 
-  it("el componente pinta nombre (h1), categoría, descripción y el marcador 'Foto pendiente'", () => {
+  it("el componente pinta migas de pan, nombre (h1), categoría, descripción y el marcador 'Foto pendiente'", () => {
     render(<FichaPatron loaderData={{ patron: patronMock }} />);
 
+    expect(screen.getByRole("navigation", { name: "Migas de pan" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Inicio" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "Flamenca" })).toHaveAttribute(
+      "href",
+      "/patrones?categoria=flamenca",
+    );
     expect(screen.getByRole("heading", { level: 1, name: "Vestido flamenca de nejas" })).toBeInTheDocument();
-    expect(screen.getByText("Flamenca")).toBeInTheDocument();
+    expect(screen.getAllByText("Flamenca").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Vestido de nejas ideal para flamenca o vestido de vuelo.")).toBeInTheDocument();
     expect(screen.getByText("Foto pendiente")).toBeInTheDocument();
   });
@@ -191,5 +197,53 @@ describe("Ficha de patrón (T15 - AC 5.1 básico, AC 5.2)", () => {
     expect(() => ErrorBoundary({ error: new Error("Fallo inesperado"), params: { slug: "test" } })).toThrow(
       "Fallo inesperado",
     );
+  });
+});
+
+describe("Ficha de patrón (T16 - AC 5.1: meta y Open Graph)", () => {
+  it("genera title, description recortada sin partir palabras y etiquetas Open Graph", () => {
+    const descripcionLarga =
+      "Vestido de flamenca con nejas ideal para confección a medida. Incluye costadillos delante y detrás, escote en pico, costura central y manga transformada lista para añadir volantes.";
+
+    const descriptores = meta({
+      loaderData: { patron: { ...patronMock, descripcion: descripcionLarga } },
+    } as unknown as Parameters<typeof meta>[0]);
+
+    const tituloEsperado = "Vestido flamenca de nejas | Clemen Corbacho Patronaje";
+    const metaDesc = descriptores.find((d) => "name" in d && d.name === "description") as
+      { name: string; content: string } | undefined;
+
+    expect(descriptores).toContainEqual({ title: tituloEsperado });
+    expect(metaDesc).toBeDefined();
+    expect(metaDesc!.content.endsWith("…")).toBe(true);
+    expect(metaDesc!.content.length).toBeLessThanOrEqual(155);
+    expect(metaDesc!.content).not.toContain("añadir");
+    expect(descriptores).toContainEqual({ property: "og:title", content: tituloEsperado });
+    expect(descriptores).toContainEqual({ property: "og:description", content: metaDesc!.content });
+    expect(descriptores).toContainEqual({ property: "og:type", content: "product" });
+    expect(descriptores).toContainEqual({ property: "og:url", content: "/patrones/vestido-flamenca-nejas" });
+  });
+
+  it("usa una descripción genérica con nombre y categoría si el patrón no tiene descripción", () => {
+    const descriptores = meta({
+      loaderData: { patron: { ...patronMock, descripcion: null } },
+    } as unknown as Parameters<typeof meta>[0]);
+
+    const descEsperada =
+      "Patrón de costura en PDF «Vestido flamenca de nejas» de la categoría Flamenca por Clemen Corbacho.";
+
+    expect(descriptores).toContainEqual({ name: "description", content: descEsperada });
+    expect(descriptores).toContainEqual({ property: "og:description", content: descEsperada });
+  });
+
+  it("devuelve título 404 y robots noindex cuando no hay datos del patrón", () => {
+    const descriptores = meta({
+      loaderData: undefined,
+    } as unknown as Parameters<typeof meta>[0]);
+
+    expect(descriptores).toEqual([
+      { title: "Patrón no encontrado | Clemen Corbacho Patronaje" },
+      { name: "robots", content: "noindex" },
+    ]);
   });
 });
