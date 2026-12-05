@@ -35,9 +35,9 @@
 
 ## US4: Búsqueda de patrones insensible a mayúsculas y acentos
 
-- [<] [T12] Integrar el formulario de búsqueda en `app/routes/patrones._index.tsx` y conectar el loader con la función RPC `buscar_patrones` en Supabase cuando se introduce un término `?q=`, con tests en Vitest. (AC 4.1)
-- [<] [T13] Configurar la cabecera/etiqueta `<meta name="robots" content="noindex">` cuando existe el parámetro `?q=` y permitir combinar la búsqueda con filtros de categoría o talla, con tests en Vitest. (AC 4.2)
-- [<] [T14] Renderizar el mensaje "No encontramos patrones para «término»" con enlace a ver todo el catálogo cuando la búsqueda no produce resultados, con tests en Vitest. (AC 4.3)
+- [x] [T12] Integrar el formulario de búsqueda en `app/routes/patrones._index.tsx` y conectar el loader con la función RPC `buscar_patrones` en Supabase cuando se introduce un término `?q=`, con tests en Vitest. (AC 4.1)
+- [x] [T13] Configurar la cabecera/etiqueta `<meta name="robots" content="noindex">` cuando existe el parámetro `?q=` y permitir combinar la búsqueda con filtros de categoría o talla, con tests en Vitest. (AC 4.2)
+- [x] [T14] Renderizar el mensaje "No encontramos patrones para «término»" con enlace a ver todo el catálogo cuando la búsqueda no produce resultados, con tests en Vitest. (AC 4.3)
 
 ---
 

@@ -175,6 +175,45 @@
   11. Nota de `T11` en `specs/EPIC2/TASKS.md` actualizada con la referencia a 360 px.
 - Ningún hallazgo crítico, mayor ni menor pendiente.
 
+---
+
+## US4 - Revisión 1 (2026-12-05)
+
+**Veredicto:** APPROVED
+
+### Tests
+- `npm test`: 15 suites pasadas, 86 tests pasados (100%).
+  - `app/componentes/Buscador.test.tsx`: 5 tests unitarios (label accesible, placeholder, valor inicial de `?q=`, recorte de espacios, campos ocultos y ausencia de ocultos sin filtros).
+  - `app/routes/patrones._index.test.tsx`: 19 tests (incluyendo 4 tests de `T12`, 7 tests de `T13` y 3 tests de `T14`).
+  - `app/lib/catalogo.servidor.test.ts`: 12 tests (incluyendo llamada a RPC `buscar_patrones`).
+- `npm run typecheck`: PASS (código 0).
+- `npm run lint`: PASS (código 0).
+- `npm run format:check`: PASS (código 0).
+
+### Criterios de aceptación
+
+| AC | Implementación | Test / Verificación | Estado |
+| --- | --- | --- | --- |
+| **AC4.1** | `app/componentes/Buscador.tsx` (`Form` GET, `input[type="search"][name="q"]`, `<label className="sr-only">`, campos ocultos), `app/routes/patrones._index.tsx:parsearFiltrosUrl` y `loader`, `app/lib/catalogo.servidor.ts:obtenerPatrones`, `supabase/migrations/20261119000001_catalogo.sql:buscar_patrones` | `app/componentes/Buscador.test.tsx` (5 tests), `app/routes/patrones._index.test.tsx` (4 tests de `T12` incluyendo RPC simulada) y `app/lib/catalogo.servidor.test.ts` | PASS |
+| **AC4.2** | `app/routes/patrones._index.tsx:meta` (`noindex, follow` solo con búsqueda), `loader` (`X-Robots-Tag: noindex, follow` conservando cabeceras de Supabase), `headers` (`loaderHeaders`) y combinación con `PestaniasCategorias`, `ChipsFiltro` y `OrdenSelector` | `app/routes/patrones._index.test.tsx` (7 tests de `T13`: `meta`, `X-Robots-Tag`, preservación de `Set-Cookie`, `headers()` y combinación `?q=&categoria=&talla=`) | PASS |
+| **AC4.3** | `app/routes/patrones._index.tsx:EstadoVacioCatalogo` y `app/componentes/EstadoSinResultados.tsx` (texto `"No encontramos patrones para «término»"` escapado por React y enlace `"Ver todo el catálogo"` a `/patrones`; sin búsqueda mantiene AC 3.4) | `app/routes/patrones._index.test.tsx` (3 tests de `T14`, incluyendo verificación literal con `<script>` y `<b>`) | PASS |
+
+### Hallazgos (código nuevo o modificado)
+- Ningún hallazgo crítico, mayor ni menor.
+- Seguridad SQL y visibilidad (`supabase/migrations/20261119000001_catalogo.sql:93-110`): `buscar_patrones` usa `unaccent(...) ILIKE` (insensible a mayúsculas y acentos) sobre `nombre`, `descripcion`, `tela_recomendada` y `c.nombre`, escapa `\`, `%` y `_`, fija `SET search_path = public, extensions` y declara `SECURITY INVOKER` evaluando la RLS `activo = true` (reforzada en `obtenerPatrones`).
+- Cabeceras HTTP (`app/routes/patrones._index.tsx:34-36, 88-90`): `loader` añade `X-Robots-Tag: noindex, follow` únicamente con `?q=` sin sobrescribir `Set-Cookie` de Supabase, y `headers({ loaderHeaders })` reenvía ambas en la respuesta SSR completa.
+- Accesibilidad y móvil (`app/componentes/Buscador.tsx:21-60`): `<Form role="search">`, `<label htmlFor="buscador-patrones" className="sr-only">`, foco visible (`focus-visible:outline-2 ... outline-terracota`), altura mínima de 44 px (`min-h-11` en input y `Boton`), `text-base` y contenedor flexible (`min-w-0 flex-1` + `shrink-0`) con tokens de la guía visual compatible con 360 px.
+- Seguridad XSS (`app/routes/patrones._index.tsx:143-156`, `app/componentes/EstadoSinResultados.tsx:23`): el término buscado se interpola como texto plano de JSX (`{mensaje}`), sin `dangerouslySetInnerHTML`.
+
+### Observaciones (código no tocado, no bloqueantes)
+- `app/routes/patrones._index.tsx:78-99`: el cuerpo de `loader` tiene 17 líneas (≤ 20), aunque la declaración completa ocupa 22 líneas por la firma multilínea formateada por Prettier.
+- `app/componentes/Buscador.tsx:11-19` y `app/componentes/OrdenSelector.tsx:9-17`: ambos definen un componente interno de campos ocultos con subconjuntos complementarios de filtros (`categoria/talla/orden` frente a `categoria/talla/q`).
+
+### N/A
+- Inspección visual interactiva en navegador a 360 px — no ejecutada en esta revisión de solo lectura; adaptabilidad comprobada estáticamente en las clases Tailwind (`min-w-0 flex-1`, `shrink-0`, `max-w-xl`).
+- Ejecución directa de `buscar_patrones` contra la instancia remota de Supabase — verificada en el SQL de la migración y mediante cliente Supabase simulado en Vitest.
+
+
 
 
 
