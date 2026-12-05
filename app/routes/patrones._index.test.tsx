@@ -6,7 +6,7 @@ import type { Categoria, PatronConRelaciones } from "~/lib/catalogo.servidor";
 import * as catalogoServidor from "~/lib/catalogo.servidor";
 import * as supabaseServidor from "~/lib/supabase.servidor";
 
-import CatalogoPatrones, { type DatosCatalogo, loader, meta } from "./patrones._index";
+import CatalogoPatrones, { type DatosCatalogo, headers, loader, meta } from "./patrones._index";
 
 const categoriasMock: Categoria[] = [
   { id: "1", nombre: "Flamenca", slug: "flamenca", creada_en: "2026-11-20" },
@@ -293,5 +293,144 @@ describe("Catálogo (T12 - AC 4.1: Búsqueda en /patrones)", () => {
     expect(formulario?.querySelector<HTMLInputElement>('input[name="categoria"]')?.value).toBe("flamenca");
     expect(formulario?.querySelector<HTMLInputElement>('input[name="talla"]')?.value).toBe("42");
     expect(formulario?.querySelector<HTMLInputElement>('input[name="orden"]')?.value).toBe("precio-asc");
+  });
+});
+
+describe("Catálogo (T13 - AC 4.2: noindex en búsquedas y combinación con filtros)", () => {
+  it("meta añade robots noindex, follow cuando hay búsqueda activa", () => {
+    const descriptores = meta({
+      loaderData: {
+        patrones: patronesMock,
+        categorias: categoriasMock,
+        tallasDisponibles: ["42"],
+        filtros: { busqueda: "falda" },
+      },
+    } as unknown as Parameters<typeof meta>[0]);
+
+    expect(descriptores).toContainEqual({ name: "robots", content: "noindex, follow" });
+  });
+
+  it("meta no añade robots cuando no hay búsqueda activa", () => {
+    const descriptores = meta({
+      loaderData: {
+        patrones: patronesMock,
+        categorias: categoriasMock,
+        tallasDisponibles: ["42"],
+        filtros: { categoria: "flamenca" },
+      },
+    } as unknown as Parameters<typeof meta>[0]);
+
+    expect(descriptores.find((d) => "name" in d && d.name === "robots")).toBeUndefined();
+  });
+
+  it("loader añade cabecera X-Robots-Tag: noindex, follow cuando hay búsqueda y conserva las cabeceras de Supabase", async () => {
+    const cabecerasSupabase = new Headers();
+    cabecerasSupabase.append("Set-Cookie", "sb-sesion=valor123; Path=/; HttpOnly");
+
+    vi.spyOn(supabaseServidor, "crearClienteSupabaseServidor").mockReturnValue({
+      supabase: {} as unknown as supabaseServidor.ClienteSupabaseServidor["supabase"],
+      cabeceras: cabecerasSupabase,
+    });
+    vi.spyOn(catalogoServidor, "obtenerPatrones").mockResolvedValue(patronesMock);
+    vi.spyOn(catalogoServidor, "obtenerCategorias").mockResolvedValue(categoriasMock);
+    vi.spyOn(catalogoServidor, "obtenerTallasDisponibles").mockResolvedValue(["42"]);
+
+    const respuesta = await loader({
+      request: new Request("https://tiendapatronaje.es/patrones?q=vestido"),
+      context: { get: vi.fn().mockReturnValue({ env: {} }) },
+      params: {},
+    } as unknown as Parameters<typeof loader>[0]);
+
+    const cabecerasRespuesta = new Headers(respuesta.init?.headers);
+    expect(cabecerasRespuesta.get("X-Robots-Tag")).toBe("noindex, follow");
+    expect(cabecerasRespuesta.get("Set-Cookie")).toBe("sb-sesion=valor123; Path=/; HttpOnly");
+  });
+
+  it("loader no añade X-Robots-Tag sin búsqueda y conserva las cabeceras de Supabase", async () => {
+    const cabecerasSupabase = new Headers();
+    cabecerasSupabase.append("Set-Cookie", "sb-sesion=valor123; Path=/; HttpOnly");
+
+    vi.spyOn(supabaseServidor, "crearClienteSupabaseServidor").mockReturnValue({
+      supabase: {} as unknown as supabaseServidor.ClienteSupabaseServidor["supabase"],
+      cabeceras: cabecerasSupabase,
+    });
+    vi.spyOn(catalogoServidor, "obtenerPatrones").mockResolvedValue(patronesMock);
+    vi.spyOn(catalogoServidor, "obtenerCategorias").mockResolvedValue(categoriasMock);
+    vi.spyOn(catalogoServidor, "obtenerTallasDisponibles").mockResolvedValue(["42"]);
+
+    const respuesta = await loader({
+      request: new Request("https://tiendapatronaje.es/patrones?categoria=flamenca&q=%20%20"),
+      context: { get: vi.fn().mockReturnValue({ env: {} }) },
+      params: {},
+    } as unknown as Parameters<typeof loader>[0]);
+
+    const cabecerasRespuesta = new Headers(respuesta.init?.headers);
+    expect(cabecerasRespuesta.get("X-Robots-Tag")).toBeNull();
+    expect(cabecerasRespuesta.get("Set-Cookie")).toBe("sb-sesion=valor123; Path=/; HttpOnly");
+  });
+
+  it("headers reenvía las cabeceras del loader a la respuesta HTTP", () => {
+    const loaderHeaders = new Headers({
+      "X-Robots-Tag": "noindex, follow",
+      "Set-Cookie": "sb-sesion=valor123; Path=/",
+    });
+
+    const resultado = headers({ loaderHeaders } as unknown as Parameters<typeof headers>[0]);
+    expect(resultado).toBe(loaderHeaders);
+  });
+
+  it("loader combina ?q=, ?categoria= y ?talla= al consultar obtenerPatrones", async () => {
+    vi.spyOn(supabaseServidor, "crearClienteSupabaseServidor").mockReturnValue({
+      supabase: {} as unknown as supabaseServidor.ClienteSupabaseServidor["supabase"],
+      cabeceras: new Headers(),
+    });
+    vi.spyOn(catalogoServidor, "obtenerPatrones").mockResolvedValue(patronesMock);
+    vi.spyOn(catalogoServidor, "obtenerCategorias").mockResolvedValue(categoriasMock);
+    vi.spyOn(catalogoServidor, "obtenerTallasDisponibles").mockResolvedValue(["38", "42"]);
+
+    const respuesta = await loader({
+      request: new Request("https://tiendapatronaje.es/patrones?q=vestido&categoria=flamenca&talla=42"),
+      context: { get: vi.fn().mockReturnValue({ env: {} }) },
+      params: {},
+    } as unknown as Parameters<typeof loader>[0]);
+
+    expect(catalogoServidor.obtenerPatrones).toHaveBeenCalledWith(expect.anything(), {
+      categoriaSlug: "flamenca",
+      talla: "42",
+      orden: undefined,
+      busqueda: "vestido",
+    });
+    expect(respuesta.data.filtros).toEqual({
+      categoria: "flamenca",
+      talla: "42",
+      orden: undefined,
+      busqueda: "vestido",
+    });
+  });
+
+  it("los enlaces de PestaniasCategorias y ChipsFiltro conservan q cuando se combinan filtros", () => {
+    renderizarCatalogo({
+      patrones: patronesMock,
+      categorias: categoriasMock,
+      tallasDisponibles: ["38", "42"],
+      filtros: { categoria: "flamenca", talla: "42", busqueda: "vestido" },
+    });
+
+    expect(screen.getByRole("link", { name: "Todas" })).toHaveAttribute(
+      "href",
+      "/patrones?talla=42&q=vestido",
+    );
+    expect(screen.getByRole("link", { name: "Señora" })).toHaveAttribute(
+      "href",
+      "/patrones?categoria=senora&talla=42&q=vestido",
+    );
+    expect(screen.getByRole("link", { name: "38" })).toHaveAttribute(
+      "href",
+      "/patrones?categoria=flamenca&talla=38&q=vestido",
+    );
+    expect(screen.getByRole("link", { name: "42" })).toHaveAttribute(
+      "href",
+      "/patrones?categoria=flamenca&q=vestido",
+    );
   });
 });

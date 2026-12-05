@@ -15,14 +15,24 @@ import { crearClienteSupabaseServidor } from "~/lib/supabase.servidor";
 
 import type { Route } from "./+types/patrones._index";
 
-export function meta(_: Route.MetaArgs): Route.MetaDescriptors {
-  return [
+export function meta({ loaderData }: Route.MetaArgs): Route.MetaDescriptors {
+  const descriptores: Route.MetaDescriptors = [
     { title: "Catálogo de patrones | Clemen Corbacho Patronaje" },
     {
       name: "description",
       content: "Explora la colección completa de patrones de costura en PDF de Clemen Corbacho.",
     },
   ];
+
+  if (loaderData?.filtros?.busqueda) {
+    descriptores.push({ name: "robots", content: "noindex, follow" });
+  }
+
+  return descriptores;
+}
+
+export function headers({ loaderHeaders }: Route.HeadersArgs): Headers {
+  return loaderHeaders;
 }
 
 export interface FiltrosActivos {
@@ -74,6 +84,10 @@ export async function loader({
 
   const { env } = context.get(contextoCloudflare);
   const { supabase, cabeceras } = crearClienteSupabaseServidor(request, env);
+
+  if (filtros.busqueda) {
+    cabeceras.set("X-Robots-Tag", "noindex, follow");
+  }
 
   const [patrones, categorias, tallasDisponibles] = await Promise.all([
     obtenerPatrones(supabase, construirFiltrosConsulta(filtros)),
