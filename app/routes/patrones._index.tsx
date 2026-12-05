@@ -1,6 +1,7 @@
 import type { JSX } from "react";
 import { data } from "react-router";
 
+import { Buscador } from "~/componentes/Buscador";
 import { ChipsFiltro } from "~/componentes/ChipsFiltro";
 import { EstadoSinResultados } from "~/componentes/EstadoSinResultados";
 import { OrdenSelector } from "~/componentes/OrdenSelector";
@@ -46,7 +47,8 @@ function parsearFiltrosUrl(url: URL): FiltrosActivos {
     ordenParam === "precio-asc" || ordenParam === "precio-desc" || ordenParam === "novedad"
       ? ordenParam
       : undefined;
-  const busqueda = url.searchParams.get("q") ?? undefined;
+  const qLimpio = url.searchParams.get("q")?.trim();
+  const busqueda = qLimpio && qLimpio !== "" ? qLimpio : undefined;
 
   return { categoria, talla, orden, busqueda };
 }
@@ -137,6 +139,7 @@ export default function CatalogoPatrones({ loaderData }: PropsCatalogoPatrones):
   return (
     <main className="mx-auto min-h-screen w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <EncabezadoCatalogo />
+      <Buscador filtros={filtros} />
       <PestaniasCategorias categorias={categorias} filtros={filtros} />
       <BarraFiltros tallas={tallasDisponibles} filtros={filtros} />
       {patrones.length === 0 ? <EstadoSinResultados /> : <CuadriculaPatrones patrones={patrones} />}

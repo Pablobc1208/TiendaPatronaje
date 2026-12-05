@@ -1,11 +1,12 @@
 import { render, screen } from "@testing-library/react";
+import { createRoutesStub } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Categoria, PatronConRelaciones } from "~/lib/catalogo.servidor";
 import * as catalogoServidor from "~/lib/catalogo.servidor";
 import * as supabaseServidor from "~/lib/supabase.servidor";
 
-import CatalogoPatrones, { loader, meta } from "./patrones._index";
+import CatalogoPatrones, { type DatosCatalogo, loader, meta } from "./patrones._index";
 
 const categoriasMock: Categoria[] = [
   { id: "1", nombre: "Flamenca", slug: "flamenca", creada_en: "2026-11-20" },
@@ -44,6 +45,17 @@ const patronesMock: PatronConRelaciones[] = [
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+function renderizarCatalogo(loaderData: DatosCatalogo) {
+  const Stub = createRoutesStub([
+    {
+      path: "/patrones",
+      Component: () => <CatalogoPatrones loaderData={loaderData} />,
+    },
+  ]);
+
+  return render(<Stub initialEntries={["/patrones"]} />);
+}
 
 describe("Catálogo (T8 - AC 3.1: Configuración de ruta y loader básico)", () => {
   it("exporta metadatos con el título del catálogo", () => {
@@ -121,22 +133,20 @@ describe("Catálogo (T8 - AC 3.1: Configuración de ruta y loader básico)", () 
     expect(respuesta.data.filtros.orden).toBe("precio-asc");
   });
 
-  it("renderiza el encabezado del catálogo, pestañas, chips, ordenación y tarjetas de patrones", () => {
-    render(
-      <CatalogoPatrones
-        loaderData={{
-          patrones: patronesMock,
-          categorias: categoriasMock,
-          tallasDisponibles: ["42"],
-          filtros: {},
-        }}
-      />,
-    );
+  it("renderiza el encabezado del catálogo, buscador, pestañas, chips, ordenación y tarjetas de patrones", () => {
+    renderizarCatalogo({
+      patrones: patronesMock,
+      categorias: categoriasMock,
+      tallasDisponibles: ["42"],
+      filtros: {},
+    });
 
     expect(screen.getByRole("heading", { level: 1, name: /catálogo de patrones/i })).toBeInTheDocument();
     expect(
       screen.getByText("Patrones de costura en PDF, claros, bien explicados y fáciles de usar."),
     ).toBeInTheDocument();
+    expect(screen.getByRole("searchbox", { name: /buscar patrones/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Buscar" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Todas" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Flamenca" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "42" })).toBeInTheDocument();
@@ -150,16 +160,12 @@ describe("Catálogo (T8 - AC 3.1: Configuración de ruta y loader básico)", () 
   });
 
   it("muestra el mensaje de estado sin resultados y botón 'Quitar filtros' cuando la lista está vacía (AC 3.4)", () => {
-    render(
-      <CatalogoPatrones
-        loaderData={{
-          patrones: [],
-          categorias: categoriasMock,
-          tallasDisponibles: ["42"],
-          filtros: { categoria: "flamenca", talla: "36" },
-        }}
-      />,
-    );
+    renderizarCatalogo({
+      patrones: [],
+      categorias: categoriasMock,
+      tallasDisponibles: ["42"],
+      filtros: { categoria: "flamenca", talla: "36" },
+    });
 
     expect(
       screen.getByText("No encontramos ningún patrón con los filtros seleccionados."),
@@ -167,5 +173,125 @@ describe("Catálogo (T8 - AC 3.1: Configuración de ruta y loader básico)", () 
     const enlaceQuitarFiltros = screen.getByRole("link", { name: /quitar filtros/i });
     expect(enlaceQuitarFiltros).toBeInTheDocument();
     expect(enlaceQuitarFiltros).toHaveAttribute("href", "/patrones");
+  });
+});
+
+describe("Catálogo (T12 - AC 4.1: Búsqueda en /patrones)", () => {
+  it("el loader pasa el término ?q= limpio a obtenerPatrones y lo conserva en filtros.busqueda", async () => {
+    vi.spyOn(supabaseServidor, "crearClienteSupabaseServidor").mockReturnValue({
+      supabase: {} as unknown as supabaseServidor.ClienteSupabaseServidor["supabase"],
+      cabeceras: new Headers(),
+    });
+    vi.spyOn(catalogoServidor, "obtenerPatrones").mockResolvedValue(patronesMock);
+    vi.spyOn(catalogoServidor, "obtenerCategorias").mockResolvedValue(categoriasMock);
+    vi.spyOn(catalogoServidor, "obtenerTallasDisponibles").mockResolvedValue(["42"]);
+
+    const contextoFalso = {
+      get: vi.fn().mockReturnValue({ env: {} }),
+    };
+
+    const respuesta = await loader({
+      request: new Request("https://tiendapatronaje.es/patrones?q=%20flamenca%20"),
+      context: contextoFalso,
+      params: {},
+    } as unknown as Parameters<typeof loader>[0]);
+
+    expect(catalogoServidor.obtenerPatrones).toHaveBeenCalledWith(expect.anything(), {
+      categoriaSlug: undefined,
+      talla: undefined,
+      orden: undefined,
+      busqueda: "flamenca",
+    });
+    expect(respuesta.data.filtros.busqueda).toBe("flamenca");
+  });
+
+  it("el loader trata ?q= vacío o con solo espacios como sin búsqueda", async () => {
+    vi.spyOn(supabaseServidor, "crearClienteSupabaseServidor").mockReturnValue({
+      supabase: {} as unknown as supabaseServidor.ClienteSupabaseServidor["supabase"],
+      cabeceras: new Headers(),
+    });
+    vi.spyOn(catalogoServidor, "obtenerPatrones").mockResolvedValue(patronesMock);
+    vi.spyOn(catalogoServidor, "obtenerCategorias").mockResolvedValue(categoriasMock);
+    vi.spyOn(catalogoServidor, "obtenerTallasDisponibles").mockResolvedValue(["42"]);
+
+    const contextoFalso = {
+      get: vi.fn().mockReturnValue({ env: {} }),
+    };
+
+    const respuesta = await loader({
+      request: new Request("https://tiendapatronaje.es/patrones?q=%20%20%20"),
+      context: contextoFalso,
+      params: {},
+    } as unknown as Parameters<typeof loader>[0]);
+
+    expect(catalogoServidor.obtenerPatrones).toHaveBeenCalledWith(expect.anything(), {
+      categoriaSlug: undefined,
+      talla: undefined,
+      orden: undefined,
+      busqueda: undefined,
+    });
+    expect(respuesta.data.filtros.busqueda).toBeUndefined();
+  });
+
+  it("el loader ejecuta la RPC buscar_patrones en Supabase cuando hay término de búsqueda", async () => {
+    const rpcLlamadas: Array<{ nombre: string; args: unknown }> = [];
+
+    const crearConstructor = (datos: unknown) => {
+      const promesa = Promise.resolve({ data: datos, error: null });
+      const metodos = {
+        select: vi.fn().mockImplementation(() => metodos),
+        eq: vi.fn().mockImplementation(() => metodos),
+        order: vi.fn().mockImplementation(() => metodos),
+        then: promesa.then.bind(promesa),
+      };
+      return metodos;
+    };
+
+    const supabaseSimulado = {
+      from: vi.fn().mockImplementation((tabla: string) => {
+        if (tabla === "categorias") return crearConstructor(categoriasMock);
+        if (tabla === "variantes_producto") return crearConstructor([{ talla: "42" }]);
+        return crearConstructor(patronesMock);
+      }),
+      rpc: vi.fn().mockImplementation((nombre: string, args: unknown) => {
+        rpcLlamadas.push({ nombre, args });
+        return crearConstructor(patronesMock);
+      }),
+    };
+
+    vi.spyOn(supabaseServidor, "crearClienteSupabaseServidor").mockReturnValue({
+      supabase: supabaseSimulado as unknown as supabaseServidor.ClienteSupabaseServidor["supabase"],
+      cabeceras: new Headers(),
+    });
+
+    const contextoFalso = {
+      get: vi.fn().mockReturnValue({ env: {} }),
+    };
+
+    const respuesta = await loader({
+      request: new Request("https://tiendapatronaje.es/patrones?q=algodon"),
+      context: contextoFalso,
+      params: {},
+    } as unknown as Parameters<typeof loader>[0]);
+
+    expect(rpcLlamadas).toEqual([{ nombre: "buscar_patrones", args: { termino: "algodon" } }]);
+    expect(respuesta.data.patrones).toEqual(patronesMock);
+  });
+
+  it("muestra el buscador con el valor actual de ?q= y los filtros activos ocultos", () => {
+    renderizarCatalogo({
+      patrones: patronesMock,
+      categorias: categoriasMock,
+      tallasDisponibles: ["42"],
+      filtros: { categoria: "flamenca", talla: "42", orden: "precio-asc", busqueda: "algodon" },
+    });
+
+    const campo = screen.getByRole("searchbox", { name: /buscar patrones/i });
+    expect(campo).toHaveValue("algodon");
+
+    const formulario = campo.closest("form");
+    expect(formulario?.querySelector<HTMLInputElement>('input[name="categoria"]')?.value).toBe("flamenca");
+    expect(formulario?.querySelector<HTMLInputElement>('input[name="talla"]')?.value).toBe("42");
+    expect(formulario?.querySelector<HTMLInputElement>('input[name="orden"]')?.value).toBe("precio-asc");
   });
 });
