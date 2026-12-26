@@ -213,6 +213,65 @@
 - Inspección visual interactiva en navegador a 360 px — no ejecutada en esta revisión de solo lectura; adaptabilidad comprobada estáticamente en las clases Tailwind (`min-w-0 flex-1`, `shrink-0`, `max-w-xl`).
 - Ejecución directa de `buscar_patrones` contra la instancia remota de Supabase — verificada en el SQL de la migración y mediante cliente Supabase simulado en Vitest.
 
+---
+
+## US5 - Revisión 1 (2026-12-26)
+
+**Veredicto:** NOT_VERIFIED
+
+### Tests
+- `npm test`: **no ejecutado (`N/A`)** — `"vitest" no se reconoce como un comando interno o externo` (`node_modules` no está instalado en este workspace; no se ejecutó `npm install` por la regla de solo lectura).
+- `npm run typecheck`: **no ejecutado (`N/A`)** — `"wrangler" no se reconoce como un comando interno o externo` (`node_modules` ausente).
+- `npm run lint`: **no ejecutado (`N/A`)** — `"eslint" no se reconoce como un comando interno o externo` (`node_modules` ausente).
+- `npm run format:check`: **no ejecutado (`N/A`)** — `"prettier" no se reconoce como un comando interno o externo` (`node_modules` ausente).
+- Nota: aunque no se pudieron ejecutar los comandos, la revisión estática detecta hallazgos `MAJOR` (listados abajo) que conviene resolver o decidir antes de aprobar la US5.
+
+### Criterios de aceptación
+
+| AC | Implementación | Test / Verificación | Estado |
+| --- | --- | --- | --- |
+| **AC5.1** | `app/routes.ts:7`, `app/routes/patrones.$slug.tsx:loader`, `meta` (`title`, `description`, `og:*`), `app/componentes/MigasDePan.tsx`, `app/componentes/ImagenPatron.tsx` | `app/componentes/MigasDePan.test.tsx` (2 tests), `app/routes/patrones.$slug.test.tsx` (T15: renderizado de migas, `h1`, categoría, descripción y `"Foto pendiente"`; T16: 3 tests de `meta`/`og:*`) | PARCIAL (sin galería ni columna/tabla de imágenes en BD: siempre muestra `"Foto pendiente"`; `og:url` relativa) |
+| **AC5.2** | `app/routes/patrones.$slug.tsx:loader` (`throw data(null, { status: 404, headers: cabeceras })`), `headers` (`errorHeaders ?? loaderHeaders`), `ErrorBoundary` en español con enlace a `/patrones`, `app/lib/catalogo.servidor.ts:obtenerPatronPorSlug` (`.eq("activo", true)` + comprobación defensiva) | `app/routes/patrones.$slug.test.tsx` (T15: 404 por inexistente conservando `Set-Cookie`, 404 por `activo = false`, `headers()`, `ErrorBoundary` 404 y relanzado de otros errores) | PASS (comprobado en código; ejecución de tests `N/A`) |
+| **AC5.3** | `app/componentes/SelectorTalla.tsx`, `app/routes/patrones.$slug.tsx:ContenidoFichaPatron` y `BloqueCompraPatron` (preselección automática si solo hay una variante; precio `"Desde X €"` sin selección con varias tallas) | `app/componentes/SelectorTalla.test.tsx` (3 tests), `app/routes/patrones.$slug.test.tsx` (T17: 2 tests de varias tallas y talla única) | PARCIAL (falta navegación con flechas y `tabIndex` itinerante en `role="radiogroup"`/`role="radio"`, y doble anuncio de etiqueta) |
+| **AC5.4** | `app/routes/patrones.$slug.tsx:PrecioPatron` (`"IVA incluido"`) y `AccionCompraInformativa` (`Boton` `disabled` + `aria-disabled="true"`, `"Muy pronto podrás comprar aquí"` y aviso de entrega en PDF y factura) | `app/routes/patrones.$slug.test.tsx` (T17: test del botón deshabilitado y ambos avisos; `"IVA incluido"` comprobado en test de varias tallas) | PASS (comprobado en código; ejecución de tests `N/A`) |
+| **AC5.5** | `app/componentes/DatosTecnicos.tsx` (nivel, `margen_costura` destacado Sí/No, `tela_recomendada`, `metraje`, `hojas_a4` por variante y tabla JSONB de medidas con `overflow-x-auto`; oculta campos vacíos y la sección entera si no hay datos) | `app/componentes/DatosTecnicos.test.tsx` (5 tests), `app/routes/patrones.$slug.test.tsx` (T18: 1 test de actualización al elegir talla) | PASS (sin enlace a la tabla general de medidas, previsto para EPIC6) |
+| **AC5.6** | `app/routes/patrones.$slug.tsx:cargarRelacionadosSeguro`, `SeccionRelacionados`, `CuadriculaRelacionados` usando `TarjetaProducto` (máximo 4, misma categoría, excluyendo el actual, oculta si está vacía) | `app/routes/patrones.$slug.test.tsx` (T19: 4 tests — llamada con límite 4 y exclusión, tolerancia a fallo, tope de 4 con 5 recibidos y ocultación con lista vacía) | PASS (comprobado en código; ejecución de tests `N/A`) |
+| **AC5.7** | `app/routes/patrones.$slug.tsx`, `app/componentes/DatosTecnicos.tsx` (`overflow-x-auto`), `app/componentes/SelectorTalla.tsx` (`flex-wrap`, `min-h-11`), `app/componentes/MigasDePan.tsx` (`flex-wrap`, `min-h-11`, `break-words`) | Comprobación manual en navegador a 360 px registrada por el PM en `specs/EPIC2/TASKS.md` (T20, 2026-12-26) | PASS |
+
+### Hallazgos (código nuevo o modificado)
+1. [MAJOR] `app/routes/patrones.$slug.tsx:162` y `app/componentes/ImagenPatron.tsx:15-25` - **Galería de imágenes no implementada (AC 5.1 literal):** la base de datos no tiene columna ni tabla para imágenes (`productos` solo guarda metadatos de texto), `FichaPatron` no pasa la prop `imagen` y `ImagenPatron` solo admite una única imagen, por lo que la ficha muestra siempre `"Foto pendiente"`. Es coherente con el `Acuerdo` de EPIC2 (*"Sin fotos ni PDFs en el seed"*) y la regla de no inventar fotos de Clemen, pero conviene decidir explícitamente si se aplaza la galería del bucket `imagenes-productos` al backlog / EPIC7–EPIC8 y se ajusta el texto de AC 5.1 o se implementa soporte de lectura. - Documentar el aplazamiento de la galería en el backlog/spec o añadir soporte de imágenes desde BD + galería cuando existan fotos.
+2. [MAJOR] `app/componentes/SelectorTalla.tsx:22-25, 64` - **Accesibilidad de teclado incompleta en `role="radiogroup"` / `role="radio"`:** los botones usan `role="radio"` sin gestión de flechas del teclado (`ArrowLeft`, `ArrowRight`, `ArrowUp`, `ArrowDown`) ni `tabIndex` itinerante (*roving tabindex*), exigidos por el patrón WAI-ARIA Radio Group. Tampoco hay test de interacción por teclado. - Implementar navegación con flechas y `tabIndex` itinerante (o usar `<input type="radio" className="sr-only">` nativos asociados a `<label>` estilizados, que resuelven teclado y accesibilidad de forma nativa) y añadir tests de teclado.
+3. [MAJOR] `app/componentes/SelectorTalla.tsx:42-76` - `SelectorTalla` ocupa 35 líneas (cuerpo: 29 líneas), superando el límite de 20 líneas por función de `skills/review/SKILL.md`. - Extraer la lista del grupo de tallas a un subcomponente (por ejemplo, `GrupoBotonesTalla`).
+4. [MAJOR] `app/componentes/DatosTecnicos.tsx:59-92` - `ListaEspecificaciones` ocupa 34 líneas (cuerpo: 25 líneas), superando el límite de 20 líneas por función. - Simplificar usando un array declarativo de entradas presentes o extrayendo subcomponentes.
+5. [MAJOR] `app/componentes/DatosTecnicos.tsx:124-171` - `TablaDetallesPorTalla` ocupa 48 líneas (cuerpo: 37 líneas), superando el límite de 20 líneas por función. - Extraer `CabeceraTablaTalla` para reducir su tamaño.
+6. [MAJOR] `app/componentes/DatosTecnicos.tsx:183-225` - `DatosTecnicos` ocupa 43 líneas (cuerpo: 41 líneas), superando el límite de 20 líneas por función. - Extraer el cálculo de datos visibles a un helper `prepararDatosTecnicos` (que además elimine la duplicación del hallazgo 7).
+7. [MAJOR] `app/componentes/DatosTecnicos.tsx:69-71, 197-203` - Lógica duplicada al comprobar si existen especificaciones técnicas (`hayCampos` en `ListaEspecificaciones` y `hayEspecificaciones` en `DatosTecnicos`). - Extraer una función compartida `tieneEspecificacionesVisibles(patron, hojasA4Seleccionadas)`.
+8. [MINOR] `app/componentes/SelectorTalla.tsx:62-64` - **Doble anuncio accesible del grupo:** `<fieldset>` declara `<legend>Elige tu talla</legend>` y el `<div role="radiogroup">` interior repite `aria-label="Elige tu talla"`, provocando que los lectores de pantalla anuncien la etiqueta dos veces. - Usar un `id` en `<legend>` referenciado con `aria-labelledby` en el `radiogroup` (o eliminar `aria-label` redundante si se migra a radios nativos dentro de `<fieldset>`).
+9. [MINOR] `app/routes/patrones.$slug.tsx:51` - **`og:url` relativa (`/patrones/${patron.slug}`):** el protocolo Open Graph exige URLs absolutas canónicas (`https://dominio/patrones/<slug>`). Dado que el dominio definitivo se decide en EPIC8 (`docs/ARCHITECTURE.md`), debe quedar pendiente de EPIC8 (y mientras tanto conviene omitir `og:url` relativa o generarla con el origen de `request.url` si se necesita en pruebas). - Aplazar `og:url` absoluta a EPIC8 o calcularla con un origen explícito; actualizar el test en consecuencia.
+10. [MINOR] `app/routes/patrones.$slug.tsx:151` y `app/routes/patrones.$slug.test.tsx:46` - **Comentarios/nombres residuales de T15:** el comentario JSDoc `"Ficha básica de producto (T15)..."` del commit `e4e660e` ya está actualizado en `HEAD` a `"Ficha completa de producto (AC 5.1-5.7)."` (`app/routes/patrones.$slug.tsx:240`), pero permanecen `DetalleBasicoPatron` (que ahora incluye `BloqueCompraPatron`) y `describe("Ficha de patrón (T15 - AC 5.1 básico, AC 5.2)", ...)`. - Opcionalmente renombrar `DetalleBasicoPatron` a `DetallePrincipalPatron` y ajustar el texto del `describe`.
+11. [MINOR] `app/lib/formato.test.ts` - La nueva función pública `ordenarPorTalla` (`app/lib/formato.ts:109-116`) no tiene test unitario propio (solo se cubre indirectamente desde `SelectorTalla.test.tsx`). - Añadir un test unitario específico para `ordenarPorTalla`.
+12. [MINOR] `app/componentes/ImagenPatron.tsx` - No existe test unitario para la rama en la que sí se recibe una URL `imagen` (`<img src=... alt=... loading="lazy">`). - Añadir `ImagenPatron.test.tsx` cubriendo ambos estados (con URL y `"Foto pendiente"`).
+13. [MINOR] `app/routes/patrones.$slug.tsx:55-57` - `headers()` devuelve `errorHeaders ?? loaderHeaders`. En el caso 404 funciona correctamente porque `throw data(null, { status: 404, headers: cabeceras })` propaga las cookies de Supabase en `errorHeaders` (comprobado en los tests de T15). Como caso límite menor, si un error inesperado produjera un `errorHeaders` vacío mientras `loaderHeaders` tuviera cabeceras, `??` no haría *fallback*. - No requiere cambio urgente; tenerlo en cuenta si se añaden más rutas con `headers`.
+
+### Seguridad de PDFs (`archivos_variante`) y reglas del proyecto
+- **PASS:** ninguna consulta en `app/lib/catalogo.servidor.ts` (`obtenerNovedades`, `obtenerPatrones`, `obtenerPatronPorSlug`, `obtenerPatronesRelacionados`, `obtenerTallasDisponibles`) ni ningún fichero bajo `app/` referencia `archivos_variante` ni `ruta_pdf` (`git grep` devuelve 0 coincidencias en `app/`).
+- **PASS:** en `supabase/migrations/20261119000001_catalogo.sql:63,114`, `archivos_variante` tiene RLS activada sin políticas públicas y `REVOKE ALL ON archivos_variante FROM anon, authenticated`.
+- **PASS:** idioma en español en identificadores, comentarios, textos de la interfaz y tests (respetando excepciones de framework). Sin interpolación SQL ni secretos ni `dangerouslySetInnerHTML`.
+- **PASS:** reutilización correcta de `ImagenPatron` desde `TarjetaProducto` y `FichaPatron`, y de `ordenarTallas` / `ordenarPorTalla` en `SelectorTalla` y `DatosTecnicos`.
+
+### Observaciones (código no tocado, no bloqueantes)
+- `app/routes/patrones._index.test.tsx:60`: conserva también la etiqueta `"loader básico"` de T8 (fuera del alcance de US5).
+- `app/componentes/DatosTecnicos.tsx`: AC 5.5 menciona *"o enlace a la tabla general de la tienda"*; el enlace se omite intencionadamente porque la página de tabla general de medidas pertenece a EPIC6 (`docs/ROADMAP.md`).
+- `app/routes/patrones.$slug.tsx:230-235`: `PropsFichaPatron` redefine una forma casi idéntica a `DatosFichaPatron` (haciendo `relacionados` opcional).
+
+### N/A
+- `npm test` — no ejecutable (`node_modules` no instalado en el workspace; `vitest` no disponible).
+- `npm run typecheck` — no ejecutable (`node_modules` no instalado; `wrangler` no disponible).
+- `npm run lint` — no ejecutable (`node_modules` no instalado; `eslint` no disponible).
+- `npm run format:check` — no ejecutable (`node_modules` no instalado; `prettier` no disponible).
+- Catálogo de framework: no aplica (según `skills/review/catalogs/README.md`, solo están instalados `javascript`, `typescript` y `css`).
+- Verificación de `node_modules` en la sesión de revisión: no se instalaron dependencias para respetar la regla de solo lectura.
+
 
 
 
