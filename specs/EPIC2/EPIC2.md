@@ -115,8 +115,6 @@ Resultado de la aclaración (`grill-me`) con el PM (2026-11-19):
 
 ## Retro
 
-Se rellena al cerrar la épica.
-
-- Mantener:
-- Cambiar:
-- Acción:
+- **Mantener:** la defensa en profundidad en Supabase (RLS + filtros en servidor + `archivos_variante` sin acceso público) y las revisiones independientes por US con trazabilidad a los criterios de aceptación, que detectaron problemas reales de accesibilidad y tamaño de funciones antes de cerrar.
+- **Cambiar:** las comprobaciones manuales en navegador se anotan en `TASKS.md` solo después de haberlas ejecutado de verdad, y los entornos de revisión deben tener las dependencias (`node_modules`) disponibles para evitar rondas `NOT_VERIFIED`.
+- **Acción:** antes de dar por `[<]` cualquier tarea manual, comprobar con el PM que la prueba ya se realizó y dejar constancia en la propia tarea; aplazar explícitamente en el backlog los alcances dependientes de épicas futuras (galería en EPIC7, `og:url` absoluta en EPIC8, continuidad de Supabase en producción en EPIC8).
