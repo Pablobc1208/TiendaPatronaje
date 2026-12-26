@@ -5,7 +5,14 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["build/", ".react-router/", ".wrangler/", "worker-configuration.d.ts", "node_modules/"],
+    ignores: [
+      "build/",
+      ".react-router/",
+      ".wrangler/",
+      "worker-configuration.d.ts",
+      "node_modules/",
+      "supabase/functions/*/index.ts",
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

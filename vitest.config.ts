@@ -8,7 +8,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["app/**/*.test.{ts,tsx}", "workers/**/*.test.ts"],
+    include: ["app/**/*.test.{ts,tsx}", "workers/**/*.test.ts", "supabase/functions/_shared/**/*.test.ts"],
     setupFiles: ["./tests/preparacion.ts"],
   },
 });
