@@ -1,0 +1,13 @@
+project_id = "jqasywiudiwiilognbde"
+
+# Las tres Edge Functions de pago no exigen JWT de usuario porque en EPIC3 compran invitados
+# y Stripe llama al webhook sin sesión de Supabase. La seguridad se valida dentro de cada función.
+
+[functions.crear-sesion-checkout]
+verify_jwt = false
+
+[functions.webhook-stripe]
+verify_jwt = false
+
+[functions.consultar-pedido]
+verify_jwt = false

@@ -45,6 +45,37 @@ GitHub Actions (`.github/workflows/comprobaciones.yml`) ejecuta tipos, lint, for
 3. Ponlas en `.dev.vars` para trabajar en local y en `vars` de `wrangler.jsonc` para Cloudflare. Son públicas (las ve el navegador); la seguridad la da Row Level Security.
 4. Nunca subas la `secret key` / `service_role`: va solo en los secretos de Cloudflare y de las Edge Functions.
 
+## Pagos con Stripe (modo test)
+
+Las funciones de pago (`crear-sesion-checkout`, `webhook-stripe` y `consultar-pedido`) son Supabase Edge Functions en Deno y se prueban contra el proyecto de desarrollo en la nube (`jqasywiudiwiilognbde`) usando exclusivamente el modo test de Stripe.
+
+1. Crea `supabase/.env` copiando `supabase/.env.example` (ya está ignorado por Git) y rellena `STRIPE_CLAVE_SECRETA` (`sk_test_...`), `ORIGENES_CHECKOUT` y `URL_TIENDA` (en desarrollo: `http://localhost:5173`).
+2. Instala [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started) y [Stripe CLI](https://docs.stripe.com/stripe-cli).
+3. Inicia sesión y enlaza el proyecto:
+
+```bash
+supabase login
+supabase link --project-ref jqasywiudiwiilognbde
+```
+
+4. Sube los secretos y despliega las tres Edge Functions (`supabase/config.toml` ya declara `verify_jwt = false`):
+
+```bash
+supabase secrets set --env-file supabase/.env
+supabase functions deploy crear-sesion-checkout webhook-stripe consultar-pedido
+```
+
+5. Arranca la escucha del webhook con Stripe CLI:
+
+```bash
+stripe listen --forward-to https://jqasywiudiwiilognbde.supabase.co/functions/v1/webhook-stripe
+```
+
+> **Importante:** el secreto `whsec_...` que muestra `stripe listen` es **distinto** del del panel de Stripe. Pon ese valor en `STRIPE_SECRETO_WEBHOOK` dentro de `supabase/.env` y vuelve a ejecutar `supabase secrets set --env-file supabase/.env` antes de probar un pago.
+
+6. Para que el checkout acepte las variantes de prueba, ejecuta a mano `supabase/seed_pruebas_pago.sql` en el Editor SQL de Supabase Studio (contiene al final, comentado, el `DELETE` para limpiarlo antes de EPIC8).
+7. En Stripe Checkout (modo test), usa la tarjeta de prueba `4242 4242 4242 4242` con cualquier fecha futura y CVC.
+
 ## Desplegar en Cloudflare (una vez)
 
 Recomendado: **Workers Builds**, que despliega solo desde GitHub.
