@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { esTallaValidaParaChip, formatearResumenTallas, ordenarTallas, resumirDescripcion } from "./formato";
+import {
+  esTallaValidaParaChip,
+  formatearResumenTallas,
+  ordenarPorTalla,
+  ordenarTallas,
+  resumirDescripcion,
+} from "./formato";
 
 describe("formatearResumenTallas", () => {
   it("devuelve 'Consultar' cuando no hay variantes", () => {
@@ -84,6 +90,24 @@ describe("ordenarTallas", () => {
       incluirUnicas: true,
     });
     expect(resultado).toEqual(["38", "42", "Medida única", "Talla única"]);
+  });
+});
+
+describe("ordenarPorTalla", () => {
+  it("ordena objetos por talla conservando 'Talla única' al final y el resto de propiedades", () => {
+    const variantes = [
+      { id: "v-unica", talla: "Talla única", precio: 1500 },
+      { id: "v-48c", talla: "48 curvy", precio: 1400 },
+      { id: "v-m", talla: "M", precio: 1200 },
+      { id: "v-38", talla: "38", precio: 1000 },
+    ];
+
+    expect(ordenarPorTalla(variantes)).toEqual([
+      { id: "v-38", talla: "38", precio: 1000 },
+      { id: "v-48c", talla: "48 curvy", precio: 1400 },
+      { id: "v-m", talla: "M", precio: 1200 },
+      { id: "v-unica", talla: "Talla única", precio: 1500 },
+    ]);
   });
 });
 

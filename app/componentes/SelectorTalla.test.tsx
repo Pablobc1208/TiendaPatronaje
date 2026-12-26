@@ -18,33 +18,50 @@ function crearVariante(talla: string, precioCentimos: number = 1200): VariantePr
 }
 
 describe("SelectorTalla (AC 5.3)", () => {
-  it("ordena las tallas con ordenarTallas y las muestra en un radiogroup accesible", () => {
+  it("ordena las tallas con ordenarPorTalla y usa radios nativos con el mismo name dentro de fieldset/legend", () => {
     const variantes = [crearVariante("48 curvy"), crearVariante("42"), crearVariante("38")];
     render(<SelectorTalla variantes={variantes} tallaSeleccionada={null} alSeleccionarTalla={vi.fn()} />);
 
-    expect(screen.getByText("Elige tu talla")).toBeInTheDocument();
-    const grupo = screen.getByRole("radiogroup", { name: "Elige tu talla" });
-    const botones = grupo.querySelectorAll('button[role="radio"]');
+    const grupo = screen.getByRole("group", { name: "Elige tu talla" });
+    expect(grupo.tagName).toBe("FIELDSET");
+    expect(screen.queryByRole("radiogroup")).toBeNull();
 
-    expect(Array.from(botones).map((b) => b.textContent)).toEqual(["38", "42", "48 curvy"]);
-    for (const boton of botones) {
-      expect(boton).toHaveAttribute("aria-checked", "false");
+    const radios = screen.getAllByRole("radio");
+    expect(radios).toHaveLength(3);
+
+    const nombresAccesibles = radios.map((r) => r.getAttribute("value"));
+    expect(nombresAccesibles).toEqual(["38", "42", "48 curvy"]);
+
+    const names = new Set(radios.map((r) => r.getAttribute("name")));
+    expect(names.size).toBe(1);
+    const [nombreCompartido] = Array.from(names);
+    expect(nombreCompartido).toBeTruthy();
+
+    for (const radio of radios) {
+      expect(radio).not.toBeChecked();
+      expect(radio).toHaveAttribute("type", "radio");
+      expect(radio).toHaveClass("sr-only");
+      expect(radio.closest("label")).not.toBeNull();
     }
+
+    expect(screen.getByRole("radio", { name: "38" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "42" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "48 curvy" })).toBeInTheDocument();
   });
 
-  it("marca la talla seleccionada con aria-checked='true' y llama a alSeleccionarTalla al pulsar", () => {
+  it("marca el radio seleccionado como checked y llama a alSeleccionarTalla al cambiar", () => {
     const alSeleccionar = vi.fn();
     const variantes = [crearVariante("38"), crearVariante("40")];
 
     render(<SelectorTalla variantes={variantes} tallaSeleccionada="38" alSeleccionarTalla={alSeleccionar} />);
 
-    const boton38 = screen.getByRole("radio", { name: "38" });
-    const boton40 = screen.getByRole("radio", { name: "40" });
+    const radio38 = screen.getByRole("radio", { name: "38" });
+    const radio40 = screen.getByRole("radio", { name: "40" });
 
-    expect(boton38).toHaveAttribute("aria-checked", "true");
-    expect(boton40).toHaveAttribute("aria-checked", "false");
+    expect(radio38).toBeChecked();
+    expect(radio40).not.toBeChecked();
 
-    fireEvent.click(boton40);
+    fireEvent.click(radio40);
     expect(alSeleccionar).toHaveBeenCalledWith("40");
   });
 
@@ -57,7 +74,7 @@ describe("SelectorTalla (AC 5.3)", () => {
       />,
     );
 
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("group")).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.getByText("Medida única")).toBeInTheDocument();
     expect(screen.getByText(/Talla:/i)).toBeInTheDocument();

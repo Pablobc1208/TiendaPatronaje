@@ -1,14 +1,22 @@
 import type { JSX } from "react";
 
 import { Etiqueta } from "~/componentes/Etiqueta";
+import { TablaDetallesPorTalla } from "~/componentes/TablaMedidas";
 import type { PatronConRelaciones, VarianteProducto } from "~/lib/catalogo.servidor";
 import { ordenarPorTalla } from "~/lib/formato";
 
-/** Convierte claves JSONB tipo "largo_desde_cintura" en "Largo desde cintura". */
-export function formatearNombreMedida(clave: string): string {
-  const texto = clave.replace(/_/g, " ").trim();
-  if (!texto) return "";
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
+export { formatearNombreMedida } from "~/componentes/TablaMedidas";
+
+interface Especificacion {
+  etiqueta: string;
+  valor: JSX.Element | string;
+}
+
+interface DatosTecnicosPreparados {
+  especificaciones: Especificacion[];
+  variantesTabla: VarianteProducto[];
+  mostrarHojasEnTabla: boolean;
+  clavesMedidas: string[];
 }
 
 function tieneMedidas(variante: VarianteProducto): boolean {
@@ -27,19 +35,14 @@ function obtenerClavesMedidas(variantes: VarianteProducto[]): string[] {
   return Array.from(claves);
 }
 
-function ElementoEspecificacion({
-  etiqueta,
-  valor,
-}: {
-  etiqueta: string;
-  valor: JSX.Element | string;
-}): JSX.Element {
-  return (
-    <div className="rounded-tarjeta border border-hilo bg-white p-4">
-      <dt className="text-xs font-semibold tracking-wider text-tinta-suave uppercase">{etiqueta}</dt>
-      <dd className="mt-1 text-base text-tinta">{valor}</dd>
-    </div>
-  );
+function obtenerVariantesTabla(
+  variantes: VarianteProducto[],
+  varianteSeleccionada?: VarianteProducto,
+): VarianteProducto[] {
+  if (varianteSeleccionada) {
+    return tieneMedidas(varianteSeleccionada) ? [varianteSeleccionada] : [];
+  }
+  return ordenarPorTalla(variantes).filter((v) => v.hojas_a4 !== null || tieneMedidas(v));
 }
 
 function MargenCosturaBadge({ incluyeMargen }: { incluyeMargen: boolean }): JSX.Element {
@@ -57,118 +60,59 @@ function MargenCosturaBadge({ incluyeMargen }: { incluyeMargen: boolean }): JSX.
   );
 }
 
-function ListaEspecificaciones({
-  patron,
-  hojasA4Seleccionadas,
-}: {
-  patron: PatronConRelaciones;
-  hojasA4Seleccionadas: number | null;
-}): JSX.Element | null {
+function construirEspecificaciones(patron: PatronConRelaciones, hojasA4: number | null): Especificacion[] {
   const tela = patron.tela_recomendada?.trim();
   const metraje = patron.metraje?.trim();
-  const hayCampos = Boolean(
-    patron.nivel || patron.margen_costura !== null || tela || metraje || hojasA4Seleccionadas !== null,
+  const lista: Especificacion[] = [];
+  if (patron.nivel) lista.push({ etiqueta: "Nivel", valor: <Etiqueta>{patron.nivel}</Etiqueta> });
+  if (patron.margen_costura !== null) {
+    lista.push({
+      etiqueta: "Margen de costura",
+      valor: <MargenCosturaBadge incluyeMargen={patron.margen_costura} />,
+    });
+  }
+  if (tela) lista.push({ etiqueta: "Tela recomendada", valor: tela });
+  if (metraje) lista.push({ etiqueta: "Metraje", valor: metraje });
+  if (hojasA4 !== null) lista.push({ etiqueta: "Hojas A4", valor: `${hojasA4} hojas` });
+  return lista;
+}
+
+function prepararDatosTecnicos(
+  patron: PatronConRelaciones,
+  tallaSeleccionada: string | null,
+): DatosTecnicosPreparados {
+  const variante = tallaSeleccionada
+    ? patron.variantes.find((v) => v.talla === tallaSeleccionada)
+    : undefined;
+  const hojasA4 = variante ? variante.hojas_a4 : null;
+  const variantesTabla = obtenerVariantesTabla(patron.variantes, variante);
+
+  return {
+    especificaciones: construirEspecificaciones(patron, hojasA4),
+    variantesTabla,
+    mostrarHojasEnTabla: !variante && variantesTabla.some((v) => v.hojas_a4 !== null),
+    clavesMedidas: obtenerClavesMedidas(variantesTabla),
+  };
+}
+
+function ElementoEspecificacion({ etiqueta, valor }: Especificacion): JSX.Element {
+  return (
+    <div className="rounded-tarjeta border border-hilo bg-white p-4">
+      <dt className="text-xs font-semibold tracking-wider text-tinta-suave uppercase">{etiqueta}</dt>
+      <dd className="mt-1 text-base text-tinta">{valor}</dd>
+    </div>
   );
-  if (!hayCampos) return null;
+}
+
+function ListaEspecificaciones({ items }: { items: Especificacion[] }): JSX.Element | null {
+  if (items.length === 0) return null;
 
   return (
     <dl className="grid gap-4 sm:grid-cols-2">
-      {patron.nivel && (
-        <ElementoEspecificacion etiqueta="Nivel" valor={<Etiqueta>{patron.nivel}</Etiqueta>} />
-      )}
-      {patron.margen_costura !== null && (
-        <ElementoEspecificacion
-          etiqueta="Margen de costura"
-          valor={<MargenCosturaBadge incluyeMargen={patron.margen_costura} />}
-        />
-      )}
-      {tela && <ElementoEspecificacion etiqueta="Tela recomendada" valor={tela} />}
-      {metraje && <ElementoEspecificacion etiqueta="Metraje" valor={metraje} />}
-      {hojasA4Seleccionadas !== null && (
-        <ElementoEspecificacion etiqueta="Hojas A4" valor={`${hojasA4Seleccionadas} hojas`} />
-      )}
+      {items.map((item) => (
+        <ElementoEspecificacion key={item.etiqueta} etiqueta={item.etiqueta} valor={item.valor} />
+      ))}
     </dl>
-  );
-}
-
-function FilaTablaTalla({
-  variante,
-  mostrarHojasA4,
-  clavesMedidas,
-}: {
-  variante: VarianteProducto;
-  mostrarHojasA4: boolean;
-  clavesMedidas: string[];
-}): JSX.Element {
-  return (
-    <tr className="border-t border-hilo">
-      <th scope="row" className="px-4 py-3 text-left font-semibold whitespace-nowrap text-tinta">
-        {variante.talla}
-      </th>
-      {mostrarHojasA4 && (
-        <td className="px-4 py-3 whitespace-nowrap text-tinta-suave">
-          {variante.hojas_a4 !== null ? `${variante.hojas_a4}` : "—"}
-        </td>
-      )}
-      {clavesMedidas.map((clave) => {
-        const valor = variante.medidas?.[clave];
-        return (
-          <td key={clave} className="px-4 py-3 whitespace-nowrap text-tinta-suave">
-            {valor !== undefined && valor !== null ? `${valor} cm` : "—"}
-          </td>
-        );
-      })}
-    </tr>
-  );
-}
-
-function TablaDetallesPorTalla({
-  variantes,
-  mostrarHojasA4,
-  clavesMedidas,
-}: {
-  variantes: VarianteProducto[];
-  mostrarHojasA4: boolean;
-  clavesMedidas: string[];
-}): JSX.Element {
-  const textoCaption =
-    clavesMedidas.length > 0 ? "Medidas orientativas por talla (en cm)" : "Hojas A4 por talla";
-
-  return (
-    <div className="overflow-x-auto rounded-tarjeta border border-hilo bg-white">
-      <table className="w-full border-collapse text-sm">
-        <caption className="bg-lino px-4 py-3 text-left text-sm font-semibold text-tinta">
-          {textoCaption}
-        </caption>
-        <thead>
-          <tr className="border-t border-hilo bg-crema text-left text-xs font-semibold tracking-wider text-tinta-suave uppercase">
-            <th scope="col" className="px-4 py-3 whitespace-nowrap">
-              Talla
-            </th>
-            {mostrarHojasA4 && (
-              <th scope="col" className="px-4 py-3 whitespace-nowrap">
-                Hojas A4
-              </th>
-            )}
-            {clavesMedidas.map((clave) => (
-              <th key={clave} scope="col" className="px-4 py-3 whitespace-nowrap">
-                {formatearNombreMedida(clave)}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {variantes.map((variante) => (
-            <FilaTablaTalla
-              key={variante.id}
-              variante={variante}
-              mostrarHojasA4={mostrarHojasA4}
-              clavesMedidas={clavesMedidas}
-            />
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 
@@ -182,42 +126,20 @@ export interface PropsDatosTecnicos {
  * Oculta los campos no indicados y la sección completa si no hay datos técnicos.
  */
 export function DatosTecnicos({ patron, tallaSeleccionada }: PropsDatosTecnicos): JSX.Element | null {
-  const varianteSeleccionada = tallaSeleccionada
-    ? patron.variantes.find((v) => v.talla === tallaSeleccionada)
-    : undefined;
-
-  const hojasA4Seleccionadas = varianteSeleccionada ? varianteSeleccionada.hojas_a4 : null;
-  const variantesTabla = varianteSeleccionada
-    ? tieneMedidas(varianteSeleccionada)
-      ? [varianteSeleccionada]
-      : []
-    : ordenarPorTalla(patron.variantes).filter((v) => v.hojas_a4 !== null || tieneMedidas(v));
-
-  const mostrarHojasEnTabla = !varianteSeleccionada && variantesTabla.some((v) => v.hojas_a4 !== null);
-  const clavesMedidas = obtenerClavesMedidas(variantesTabla);
-  const hayEspecificaciones = Boolean(
-    patron.nivel ||
-    patron.margen_costura !== null ||
-    patron.tela_recomendada?.trim() ||
-    patron.metraje?.trim() ||
-    hojasA4Seleccionadas !== null,
-  );
-
-  if (!hayEspecificaciones && variantesTabla.length === 0) {
-    return null;
-  }
+  const datos = prepararDatosTecnicos(patron, tallaSeleccionada);
+  if (datos.especificaciones.length === 0 && datos.variantesTabla.length === 0) return null;
 
   return (
     <section aria-labelledby="titulo-detalles-patron" className="space-y-6 border-t border-hilo pt-8">
       <h2 id="titulo-detalles-patron" className="text-2xl font-bold text-tinta">
         Detalles del patrón
       </h2>
-      <ListaEspecificaciones patron={patron} hojasA4Seleccionadas={hojasA4Seleccionadas} />
-      {variantesTabla.length > 0 && (
+      <ListaEspecificaciones items={datos.especificaciones} />
+      {datos.variantesTabla.length > 0 && (
         <TablaDetallesPorTalla
-          variantes={variantesTabla}
-          mostrarHojasA4={mostrarHojasEnTabla}
-          clavesMedidas={clavesMedidas}
+          variantes={datos.variantesTabla}
+          mostrarHojasA4={datos.mostrarHojasEnTabla}
+          clavesMedidas={datos.clavesMedidas}
         />
       )}
     </section>

@@ -43,7 +43,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Ficha de patrón (T15 - AC 5.1 básico, AC 5.2)", () => {
+describe("Ficha de patrón (AC 5.1-5.6)", () => {
   it("el loader devuelve el patrón y las cabeceras de Supabase cuando el slug existe y está activo", async () => {
     const cabecerasSupabase = new Headers();
     cabecerasSupabase.append("Set-Cookie", "sb-sesion=ok; Path=/");
@@ -222,7 +222,7 @@ describe("Ficha de patrón (T16 - AC 5.1: meta y Open Graph)", () => {
     expect(descriptores).toContainEqual({ property: "og:title", content: tituloEsperado });
     expect(descriptores).toContainEqual({ property: "og:description", content: metaDesc!.content });
     expect(descriptores).toContainEqual({ property: "og:type", content: "product" });
-    expect(descriptores).toContainEqual({ property: "og:url", content: "/patrones/vestido-flamenca-nejas" });
+    expect(descriptores.some((d) => "property" in d && d.property === "og:url")).toBe(false);
   });
 
   it("usa una descripción genérica con nombre y categoría si el patrón no tiene descripción", () => {
@@ -283,12 +283,15 @@ describe("Ficha de patrón (T17 - AC 5.3 y AC 5.4: Selector de tallas y bloque d
 
     const radio38 = screen.getByRole("radio", { name: "38" });
     const radio42 = screen.getByRole("radio", { name: "42" });
-    expect(radio38).toHaveAttribute("aria-checked", "false");
-    expect(radio42).toHaveAttribute("aria-checked", "false");
+    expect(radio38).not.toBeChecked();
+    expect(radio42).not.toBeChecked();
+    expect(radio38.getAttribute("name")).toBeTruthy();
+    expect(radio38.getAttribute("name")).toBe(radio42.getAttribute("name"));
 
     fireEvent.click(radio42);
 
-    expect(radio42).toHaveAttribute("aria-checked", "true");
+    expect(radio42).toBeChecked();
+    expect(radio38).not.toBeChecked();
     expect(screen.getByText("12,50 €")).toBeInTheDocument();
     expect(screen.queryByText(/Desde/i)).toBeNull();
   });
@@ -296,7 +299,8 @@ describe("Ficha de patrón (T17 - AC 5.3 y AC 5.4: Selector de tallas y bloque d
   it("con una sola talla no muestra selector y muestra directamente su precio", () => {
     render(<FichaPatron loaderData={{ patron: patronMock }} />);
 
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
     expect(screen.getByText(/Talla:/i)).toBeInTheDocument();
     expect(screen.getByText("42")).toBeInTheDocument();
     expect(screen.getByText("12,50 €")).toBeInTheDocument();

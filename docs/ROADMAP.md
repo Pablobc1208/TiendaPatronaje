@@ -20,6 +20,8 @@ Ideas, hallazgos de revisión aplazados y peticiones que aún no son épicas. Un
 
 - Conectar Cloudflare Workers Builds (aplazado de EPIC1: T10, AC3.2, AC3.3).
 - Pack de compra de todas las tallas en un solo patrón (aplazado de EPIC2).
+- Galería de imágenes en la ficha, con las fotos del panel (aplazado de EPIC2: AC5.1; hacer en EPIC7).
+- og:url absoluta en las fichas cuando haya dominio (aplazado de EPIC2; hacer en EPIC8).
 - Lista de deseos.
 - Reseñas de producto.
 - Cupones de descuento.

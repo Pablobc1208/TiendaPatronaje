@@ -48,7 +48,6 @@ export function meta({ loaderData }: Route.MetaArgs): Route.MetaDescriptors {
     { property: "og:title", content: titulo },
     { property: "og:description", content: descripcion },
     { property: "og:type", content: "product" },
-    { property: "og:url", content: `/patrones/${patron.slug}` },
   ];
 }
 
@@ -148,7 +147,7 @@ function BloqueCompraPatron({
   );
 }
 
-function DetalleBasicoPatron({
+function DetallePatron({
   patron,
   tallaSeleccionada,
   alSeleccionarTalla,
@@ -183,7 +182,7 @@ function ContenidoFichaPatron({ patron }: { patron: PatronConRelaciones }): JSX.
 
   return (
     <>
-      <DetalleBasicoPatron
+      <DetallePatron
         patron={patron}
         tallaSeleccionada={tallaSeleccionada}
         alSeleccionarTalla={setTallaSeleccionada}
