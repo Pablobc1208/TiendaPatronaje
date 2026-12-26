@@ -6,7 +6,7 @@ Leyenda de estados: `new` → `spec` → `plan` → `tasks` → `implement` → 
 | ----- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------- | --------- |
 | EPIC0 | Fundación                | Constitución, specs, arquitectura y roadmap con las respuestas del PM para empezar los sprints SDD.                                         | done      | 2026-11-19 |
 | EPIC1 | Base técnica             | Proyecto React Router + TypeScript, Supabase conectado, guía visual, tests y despliegue automático en Cloudflare con URL de pruebas.        | done      | 2026-11-19 |
-| EPIC2 | Catálogo                 | Inicio, categorías, listado con filtros (categoría, talla, precio), búsqueda y ficha de producto con selector de talla.                     | new       |            |
+| EPIC2 | Catálogo                 | Inicio, categorías, listado con filtros (categoría, talla, precio), búsqueda y ficha de producto con selector de talla.                     | done      | 2026-12-26 |
 | EPIC3 | Carrito y pago           | Carrito, checkout con email de entrega, pago con Stripe Checkout y pedido guardado.                                                        | new       |          |
 | EPIC4 | Entrega y factura        | Correo al email indicado con el PDF comprado y su factura; los PDF nunca son públicos.                                                     | new       |          |
 | EPIC5 | Cuenta de cliente        | Registro, login, mis pedidos, volver a descargar mis patrones y mis facturas.                                                              | new       |          |
@@ -19,6 +19,10 @@ Leyenda de estados: `new` → `spec` → `plan` → `tasks` → `implement` → 
 Ideas, hallazgos de revisión aplazados y peticiones que aún no son épicas. Un punto se convierte en épica (estado `new`) cuando el PM decide programarlo.
 
 - Conectar Cloudflare Workers Builds (aplazado de EPIC1: T10, AC3.2, AC3.3).
+- Pack de compra de todas las tallas en un solo patrón (aplazado de EPIC2).
+- Galería de imágenes en la ficha, con las fotos del panel (aplazado de EPIC2: AC5.1; hacer en EPIC7).
+- og:url absoluta en las fichas cuando haya dominio (aplazado de EPIC2; hacer en EPIC8).
+- Evitar que Supabase se pause por inactividad en producción (plan de pago o alternativa; decidir en EPIC8).
 - Lista de deseos.
 - Reseñas de producto.
 - Cupones de descuento.

@@ -3,6 +3,7 @@ import type { JSX } from "react";
 import { formatearPrecio } from "~/lib/precios";
 
 import { Etiqueta } from "./Etiqueta";
+import { ImagenPatron } from "./ImagenPatron";
 
 export interface PropsTarjetaProducto {
   nombre: string;
@@ -14,18 +15,6 @@ export interface PropsTarjetaProducto {
   /** URL de la foto; si falta se muestra un hueco con el aviso "Foto pendiente". */
   imagen?: string;
   enlace: string;
-}
-
-function ImagenTarjeta({ imagen }: { imagen?: string }): JSX.Element {
-  return (
-    <div className="aspect-[3/4] bg-lino">
-      {imagen ? (
-        <img src={imagen} alt="" className="h-full w-full object-cover" loading="lazy" />
-      ) : (
-        <div className="flex h-full items-center justify-center text-sm text-tinta-suave">Foto pendiente</div>
-      )}
-    </div>
-  );
 }
 
 function CuerpoTarjeta({
@@ -62,7 +51,7 @@ export function TarjetaProducto({
       href={enlace}
       className="group block overflow-hidden rounded-tarjeta border border-hilo bg-white transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracota"
     >
-      <ImagenTarjeta imagen={imagen} />
+      <ImagenPatron imagen={imagen} />
       <CuerpoTarjeta
         nombre={nombre}
         precioDesdeCentimos={precioDesdeCentimos}
