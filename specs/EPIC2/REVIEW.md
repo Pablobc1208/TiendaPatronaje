@@ -272,6 +272,63 @@
 - Catálogo de framework: no aplica (según `skills/review/catalogs/README.md`, solo están instalados `javascript`, `typescript` y `css`).
 - Verificación de `node_modules` en la sesión de revisión: no se instalaron dependencias para respetar la regla de solo lectura.
 
+---
+
+## US5 - Revisión 2 (2026-12-26)
+
+**Veredicto:** APPROVED
+
+### Tests
+- `npm test`: 20 suites pasadas (20), 120 tests pasados (120) (código 0).
+  - `app/componentes/SelectorTalla.test.tsx`: 3 tests (radios nativos, `name` compartido con `useId`, `fieldset`/`legend` sin `radiogroup`, `toBeChecked`/`not.toBeChecked`, clase `sr-only`, talla única).
+  - `app/componentes/ImagenPatron.test.tsx`: 2 tests (con URL `<img>`/`src`/`alt`/`loading="lazy"` y sin URL `"Foto pendiente"`).
+  - `app/componentes/DatosTecnicos.test.tsx`: 5 tests.
+  - `app/componentes/MigasDePan.test.tsx`: 2 tests.
+  - `app/routes/patrones.$slug.test.tsx`: 18 tests (incluye ausencia de `og:url`, selección de talla con radios nativos y cambio de precio, 404 con `Set-Cookie`, `DatosTecnicos` y relacionados).
+  - `app/lib/formato.test.ts`: 12 tests (incluye `ordenarPorTalla` con `"Talla única"`).
+- `npm run typecheck`: PASS (código 0). `worker-configuration.d.ts` no quedó modificado (`git status --short` vacío).
+- `npm run lint`: PASS (código 0).
+- `npm run format:check`: PASS (código 0) — `All matched files use Prettier code style!`.
+
+### Criterios de aceptación
+
+| AC | Implementación | Test / Verificación | Estado |
+| --- | --- | --- | --- |
+| **AC5.1** | `app/routes.ts:7`, `app/routes/patrones.$slug.tsx` (`loader`, `meta` sin `og:url` relativa), `app/componentes/MigasDePan.tsx`, `app/componentes/ImagenPatron.tsx` | `app/componentes/MigasDePan.test.tsx` (2), `app/componentes/ImagenPatron.test.tsx` (2), `app/routes/patrones.$slug.test.tsx` (`meta` sin `og:url`, migas, `"Foto pendiente"`) | PASS (galería aplazada a EPIC7 y `og:url` absoluta a EPIC8 en `docs/ROADMAP.md`) |
+| **AC5.2** | `app/routes/patrones.$slug.tsx:loader`, `headers`, `ErrorBoundary`, `app/lib/catalogo.servidor.ts:obtenerPatronPorSlug` | `app/routes/patrones.$slug.test.tsx` (404 por inexistente e inactivo conservando `Set-Cookie`, `ErrorBoundary` en español y relanzado de otros errores) | PASS |
+| **AC5.3** | `app/componentes/SelectorTalla.tsx` (radios nativos `<input type="radio" className="sr-only">` con `useId` dentro de `<fieldset>`/`<legend>`, `has-focus-visible`), `app/routes/patrones.$slug.tsx:ContenidoFichaPatron` | `app/componentes/SelectorTalla.test.tsx` (3) y `app/routes/patrones.$slug.test.tsx` (varias tallas con `name` compartido y cambio de precio, talla única sin selector) | PASS |
+| **AC5.4** | `app/routes/patrones.$slug.tsx:PrecioPatron` y `AccionCompraInformativa` | `app/routes/patrones.$slug.test.tsx` (`"IVA incluido"`, botón deshabilitado y avisos de PDF y factura) | PASS |
+| **AC5.5** | `app/componentes/DatosTecnicos.tsx` y `app/componentes/TablaMedidas.tsx` (nivel, margen de costura Sí/No, tela, metraje, hojas A4, tabla JSONB con `overflow-x-auto`) | `app/componentes/DatosTecnicos.test.tsx` (5) y `app/routes/patrones.$slug.test.tsx` (actualización al seleccionar talla) | PASS |
+| **AC5.6** | `app/routes/patrones.$slug.tsx:cargarRelacionadosSeguro`, `SeccionRelacionados`, `CuadriculaRelacionados` | `app/routes/patrones.$slug.test.tsx` (4 tests de relacionados) | PASS |
+| **AC5.7** | `app/routes/patrones.$slug.tsx`, `app/componentes/SelectorTalla.tsx`, `app/componentes/TablaMedidas.tsx`, `app/componentes/MigasDePan.tsx` | Comprobación manual del PM en DevTools a 360 px (incluyendo teclado) anotada en `specs/EPIC2/TASKS.md:51` (`T20`, 2026-12-26) | PASS |
+
+### Seguimiento de hallazgos de la Revisión 1 (1–13)
+1. [MAJOR] Galería de imágenes en AC 5.1 — **APLAZADO** por el PM a EPIC7 (anotado en `docs/ROADMAP.md:23`).
+2. [MAJOR] Accesibilidad de teclado en `SelectorTalla` — **RESUELTO** (radios nativos con mismo `name` vía `useId()`, `sr-only` dentro de `<label>`, foco visible con `has-focus-visible`, tests actualizados y comprobado con teclado por el PM).
+3. [MAJOR] Longitud de `SelectorTalla` — **RESUELTO** (`SelectorTalla`: 18 líneas totales; extraídos `OpcionTalla`, `TallaUnica` y `GrupoOpcionesTalla`).
+4. [MAJOR] Longitud de `ListaEspecificaciones` — **RESUELTO** (11 líneas totales en `DatosTecnicos.tsx:107-117`).
+5. [MAJOR] Longitud de `TablaDetallesPorTalla` — **RESUELTO** (16 líneas totales en `TablaMedidas.tsx:89-104`).
+6. [MAJOR] Longitud de `DatosTecnicos` — **RESUELTO** (20 líneas totales, cuerpo 18, en `DatosTecnicos.tsx:128-147`).
+7. [MAJOR] Comprobación duplicada (`hayCampos` / `hayEspecificaciones`) — **RESUELTO** (cálculo único en `construirEspecificaciones` dentro de `prepararDatosTecnicos`).
+8. [MINOR] Doble anuncio accesible en `SelectorTalla` — **RESUELTO** (eliminados `role="radiogroup"` y `aria-label`; queda solo `<fieldset>` + `<legend>`).
+9. [MINOR] `og:url` relativa — **APLAZADO** por el PM a EPIC8 (eliminada de `meta()` en `patrones.$slug.tsx:48-51`, test actualizado y anotada en `docs/ROADMAP.md:24`).
+10. [MINOR] Nombres/comentarios residuales de T15 — **RESUELTO** (`DetalleBasicoPatron` → `DetallePatron` y `describe` → `"Ficha de patrón (AC 5.1-5.6)"`).
+11. [MINOR] Test unitario de `ordenarPorTalla` — **RESUELTO** (`app/lib/formato.test.ts:96-112`, incluye `"Talla única"`).
+12. [MINOR] Test unitario de `ImagenPatron` — **RESUELTO** (`app/componentes/ImagenPatron.test.tsx`, ambos estados).
+13. [MINOR] Caso límite teórico de `errorHeaders` vacío en `headers()` — **ACEPTADO** por el PM como caso teórico.
+
+### Hallazgos nuevos (`SelectorTalla.tsx`, `DatosTecnicos.tsx`, `TablaMedidas.tsx`)
+- Ningún hallazgo crítico, mayor ni menor bloqueante.
+
+### Observaciones (no bloqueantes)
+- `app/componentes/SelectorTalla.tsx:13-33` (`OpcionTalla`) y `app/componentes/TablaMedidas.tsx:21-41` (`CabeceraTablaTalla`): tienen 19 líneas de cuerpo (≤ 20), aunque ocupan 21 líneas si se cuentan la firma y la llave de cierre.
+- `app/componentes/SelectorTalla.tsx:21-31`: `<input className="sr-only">` usa `position: absolute` dentro de un `<label>` sin `relative`; si en algún navegador se detectara desplazamiento al enfocar con teclado en pantallas largas, añadir `relative` al `<label>` lo ancla al propio botón.
+- `app/componentes/DatosTecnicos.tsx`: `prepararDatosTecnicos` maneja correctamente variantes inexistentes, `medidas: {}`, textos con solo espacios, `margen_costura = false` y `hojas_a4 = 0`.
+- `app/componentes/TablaMedidas.tsx`: `formatearValorMedida` maneja `0` correctamente (`!== undefined && !== null`), usa `scope="col"` / `scope="row"`, `<caption>` y `overflow-x-auto`.
+
+### N/A
+- Catálogo de framework: no aplica (solo están instalados `javascript`, `typescript` y `css`).
+
 
 
 
