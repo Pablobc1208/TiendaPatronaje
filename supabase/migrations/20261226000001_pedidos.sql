@@ -56,3 +56,9 @@ ALTER TABLE eventos_stripe ENABLE ROW LEVEL SECURITY;
 
 -- 6. Revocar todo acceso a roles anon y authenticated (solo accesible vía service role)
 REVOKE ALL ON pedidos, lineas_pedido, eventos_stripe FROM anon, authenticated;
+
+-- 7. Permisos explícitos para service_role (las Edge Functions la usan y este proyecto no concede
+-- permisos por defecto sobre las tablas, como se comprobó en EPIC2)
+GRANT SELECT, INSERT, UPDATE ON pedidos, lineas_pedido TO service_role;
+GRANT SELECT, INSERT ON eventos_stripe TO service_role;
+GRANT SELECT ON categorias, productos, variantes_producto, archivos_variante TO service_role;
