@@ -30,15 +30,15 @@ No hay dependencias circulares. `US1` y `US2` son independientes entre sí, pero
 
 ## Decisiones técnicas y de entrega
 
-### 1. PDF de prueba para el checkout en local (sin PDFs reales en el repo)
+### 1. PDF de prueba para el checkout en desarrollo (sin PDFs reales en el repo)
 
-`AC3.3` exige que `crear-sesion-checkout` rechace cualquier variante que no tenga fila en `archivos_variante`, y el `seed.sql` de `EPIC2` no inserta filas en esa tabla.
+`AC3.3` exige que `crear-sesion-checkout` rechace cualquier variante que no tenga fila en `archivos_variante`, y el `seed.sql` de `EPIC2` no inserta filas en esa tabla. No usamos Supabase local: todo se prueba contra el proyecto de Supabase en la nube (de desarrollo hasta `EPIC8`).
 
-- **Decisión propuesta:** mantener `supabase/seed.sql` limpio (sin PDFs) y crear un script aparte **`supabase/seed_pruebas_pago.sql`** exclusivamente para desarrollo/pruebas en local.
-  - Declararlo en `supabase/config.toml` bajo `[db.seed]` con `sql_paths = ["./seed.sql", "./seed_pruebas_pago.sql"]` para que `supabase db reset` lo cargue automáticamente en local.
-  - **Nunca se aplica en remoto** (ni en pruebas remotas ni en producción).
+- **Decisión propuesta:** mantener `supabase/seed.sql` limpio (sin PDFs) y crear un script aparte **`supabase/seed_pruebas_pago.sql`** exclusivamente para pruebas en el proyecto de desarrollo en la nube.
+  - Se ejecuta **a mano en el Editor SQL de Supabase Studio** (sin `[db.seed]` en `supabase/config.toml`).
+  - Incluye al final, **comentado**, el `DELETE` necesario para eliminar esas filas de prueba antes de `EPIC8`.
   - Inserta de forma idempotente (`ON CONFLICT (variante_id) DO NOTHING`) filas en `archivos_variante` para las variantes de prueba apuntando a rutas ficticias (ej. `pruebas/patron-ejemplo.pdf`) en el bucket privado `patrones`.
-  - Nunca se sube ningún PDF real de Clemen al repositorio (si en `EPIC4` hace falta descargar un fichero real en local, se usará un PDF ficticio mínimo de 1 página).
+  - Nunca se sube ningún PDF real de Clemen al repositorio (si en `EPIC4` hace falta descargar un fichero real en desarrollo, se usará un PDF ficticio mínimo de 1 página).
   - En producción / `EPIC7`, las filas reales de `archivos_variante` se cargarán al subir los PDF desde `/admin`.
 
 ### 2. Cabecera global con icono de carrito (`app/root.tsx`)
@@ -72,7 +72,7 @@ Actualmente `.github/workflows/comprobaciones.yml` ejecuta solo Node 22 LTS (`ty
   - Añadir tests unitarios `*.test.ts` en Vitest para esos módulos puros (incorporando la ruta a `vitest.config.ts` si hiciera falta), de modo que `npm test`, `eslint` y `prettier` los verifiquen automáticamente en cada PR sin añadir dependencias ni tiempos de instalación de Deno en CI.
   - **Imports `.ts` y exclusiones de CI:** Deno exige la extensión `.ts` en los imports internos de `_shared/`. Hay que asegurarse de que `tsconfig` y Vitest acepten esas importaciones (`allowImportingTsExtensions` o equivalente) y de que tanto `typecheck` (`tsc -b`) como **ESLint** excluyan los entrypoints `supabase/functions/*/index.ts` que usan `npm:` y `Deno.*`, para no romper la CI.
   - **Tamaño de funciones:** todas las funciones nuevas o modificadas se escribirán con un máximo de **20 líneas** (criterio de `skills/review/SKILL.md`, ya que en `EPIC2` se marcaron como `MAJOR` las más largas).
-  - **Verificación de integración en local/remoto:** los entrypoints `index.ts` se prueban con Supabase Edge Functions + `stripe listen --forward-to http://localhost:54321/functions/v1/webhook-stripe` (documentado en `README.md`) y tarjetas de prueba de Stripe (`4242...`) antes de aprobar `US3`–`US5`.
+  - **Verificación de integración en el proyecto de desarrollo en la nube:** los entrypoints `index.ts` se despliegan con `supabase functions deploy`, los secretos se suben con `supabase secrets set --env-file supabase/.env` y se prueban con `stripe listen --forward-to https://<ref>.supabase.co/functions/v1/webhook-stripe` (con `ORIGENES_CHECKOUT` y `URL_TIENDA` = `http://localhost:5173` durante el desarrollo; documentado en `README.md`) y tarjetas de prueba de Stripe (`4242...`) antes de aprobar `US3`–`US5`.
   - Dejar `denoland/setup-deno` (`deno check` / `deno test`) como mejora opcional si en `EPIC4` crece el número de Edge Functions.
 
 ### 5. Versión de la librería de Stripe para Deno y `apiVersion` fija
@@ -105,7 +105,7 @@ Las tres con `ENABLE ROW LEVEL SECURITY`, sin políticas públicas y `REVOKE ALL
 | Edge Function checkout | `supabase/functions/crear-sesion-checkout/index.ts` | `verify_jwt = false`, CORS exacto (`ORIGENES_CHECKOUT`), `URL_TIENDA`, `price_data` |
 | Edge Function webhook | `supabase/functions/webhook-stripe/index.ts` | `verify_jwt = false`, firma HMAC async sobre cuerpo crudo, idempotencia |
 | Edge Function consulta | `supabase/functions/consultar-pedido/index.ts` | `verify_jwt = false`, CORS exacto (`ORIGENES_CHECKOUT`), sin datos personales |
-| Configuración Supabase | `supabase/config.toml` | `[db.seed] sql_paths = ["./seed.sql", "./seed_pruebas_pago.sql"]` y `verify_jwt = false` para las 3 funciones |
+| Configuración Supabase | `supabase/config.toml` | Declara `verify_jwt = false` para las 3 funciones (sin `[db.seed]`) |
 | Plantilla de secretos | `supabase/.env.example` | `STRIPE_CLAVE_SECRETA`, `STRIPE_SECRETO_WEBHOOK`, `ORIGENES_CHECKOUT`, `URL_TIENDA` |
 
 ---
@@ -116,7 +116,7 @@ Las tres con `ENABLE ROW LEVEL SECURITY`, sin políticas públicas y `REVOKE ALL
 | --- | --- | --- | --- |
 | Desajuste de hidratación SSR por el contador de carrito en cabecera | Media | Medio | Inicializar siempre en `[]` en servidor y primer render del cliente; leer `localStorage` solo en `useEffect` y cubrir con test |
 | Posible incompatibilidad menor de `npm:stripe@23.4.0` en el runtime Edge de Supabase | Baja | Alto | Fijar versión exacta (`23.4.0`) y `apiVersion: "2026-12-16.endive"`, y probar extremo a extremo en `US3`/`US4` con Stripe CLI antes de aprobar |
-| Ausencia de `archivos_variante` impide probar checkout en local/remoto | Alta (sin seed) | Medio | Crear `supabase/seed_pruebas_pago.sql` separado con rutas ficticias de prueba; nunca subir PDFs reales de Clemen al repo |
+| Ausencia de `archivos_variante` impide probar checkout | Alta (sin seed) | Medio | Ejecutar a mano `supabase/seed_pruebas_pago.sql` en el proyecto de desarrollo en la nube (rutas ficticias, sin PDFs reales en el repo) y limpiarlo con su `DELETE` comentado antes de `EPIC8` |
 | `crear-sesion-checkout` es pública y permite crear pedidos `pendiente` | Media | Bajo (en test) | Aceptado en modo test (`EPIC3`); revisar limitación de peticiones en `EPIC8` |
 | Fallo transitorio entre actualizar `pedidos` e insertar en `eventos_stripe` | Baja | Medio | Transiciones idempotentes restringidas a `WHERE estado = 'pendiente'`, sin sobrescribir `pagado_en` |
 | Cabecera global alterando el diseño móvil a 360 px de portada, catálogo o ficha | Media | Medio | Área táctil 44 px, diseño compacto de una fila y comprobación manual a 360 px en `US2` y `US5` |
