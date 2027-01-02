@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { CLAVE_CARRITO_LOCALSTORAGE } from "~/lib/carrito";
+import { ProveedorCarrito } from "~/lib/carrito-contexto";
 import type { PatronConRelaciones } from "~/lib/catalogo.servidor";
 import * as catalogoServidor from "~/lib/catalogo.servidor";
 import * as supabaseServidor from "~/lib/supabase.servidor";
@@ -38,6 +41,20 @@ const patronMock: PatronConRelaciones = {
   ],
   precio_desde_centimos: 1250,
 };
+
+function renderizarFicha(loaderData: { patron: PatronConRelaciones; relacionados?: PatronConRelaciones[] }) {
+  return render(
+    <MemoryRouter>
+      <ProveedorCarrito>
+        <FichaPatron loaderData={loaderData} />
+      </ProveedorCarrito>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -155,7 +172,7 @@ describe("Ficha de patrón (AC 5.1-5.6)", () => {
   });
 
   it("el componente pinta migas de pan, nombre (h1), categoría, descripción y el marcador 'Foto pendiente'", () => {
-    render(<FichaPatron loaderData={{ patron: patronMock }} />);
+    renderizarFicha({ patron: patronMock });
 
     expect(screen.getByRole("navigation", { name: "Migas de pan" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Inicio" })).toHaveAttribute("href", "/");
@@ -276,7 +293,7 @@ describe("Ficha de patrón (T17 - AC 5.3 y AC 5.4: Selector de tallas y bloque d
   };
 
   it("con varias tallas muestra 'Desde <precio mínimo>' sin preseleccionar y actualiza el precio al elegir talla", () => {
-    render(<FichaPatron loaderData={{ patron: patronVariasTallas }} />);
+    renderizarFicha({ patron: patronVariasTallas });
 
     expect(screen.getByText("Desde 10,50 €")).toBeInTheDocument();
     expect(screen.getByText("IVA incluido")).toBeInTheDocument();
@@ -297,7 +314,7 @@ describe("Ficha de patrón (T17 - AC 5.3 y AC 5.4: Selector de tallas y bloque d
   });
 
   it("con una sola talla no muestra selector y muestra directamente su precio", () => {
-    render(<FichaPatron loaderData={{ patron: patronMock }} />);
+    renderizarFicha({ patron: patronMock });
 
     expect(screen.queryByRole("group")).toBeNull();
     expect(screen.queryByRole("radio")).toBeNull();
@@ -305,18 +322,28 @@ describe("Ficha de patrón (T17 - AC 5.3 y AC 5.4: Selector de tallas y bloque d
     expect(screen.getByText("42")).toBeInTheDocument();
     expect(screen.getByText("12,50 €")).toBeInTheDocument();
     expect(screen.queryByText(/Desde/i)).toBeNull();
+    expect(screen.getByRole("button", { name: "Añadir al carrito" })).toBeEnabled();
   });
 
-  it("muestra el botón 'Añadir al carrito' deshabilitado y los avisos informativos de AC 5.4", () => {
-    render(<FichaPatron loaderData={{ patron: patronMock }} />);
+  it("activa 'Añadir al carrito' al elegir talla, guarda en localStorage y mantiene el aviso de PDF y factura (AC 2.1, AC 5.4)", () => {
+    renderizarFicha({ patron: patronVariasTallas });
 
-    const boton = screen.getByRole("button", { name: "Añadir al carrito" });
-    expect(boton).toBeDisabled();
-    expect(boton).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Muy pronto podrás comprar aquí")).toBeInTheDocument();
+    const botonInicial = screen.getByRole("button", { name: "Añadir al carrito" });
+    expect(botonInicial).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Elige una talla para añadirlo al carrito");
+    expect(screen.queryByText("Muy pronto podrás comprar aquí")).toBeNull();
     expect(
       screen.getByText("Recibirás el patrón en PDF en tu correo nada más pagar, junto con la factura"),
     ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: "42" }));
+    const botonActivo = screen.getByRole("button", { name: "Añadir al carrito" });
+    expect(botonActivo).toBeEnabled();
+
+    fireEvent.click(botonActivo);
+    expect(screen.getByRole("status")).toHaveTextContent("Añadido al carrito");
+    expect(screen.getByRole("link", { name: "Ver carrito" })).toHaveAttribute("href", "/carrito");
+    expect(JSON.parse(window.localStorage.getItem(CLAVE_CARRITO_LOCALSTORAGE) ?? "[]")).toHaveLength(1);
   });
 });
 
@@ -351,7 +378,7 @@ describe("Ficha de patrón (T18 - AC 5.5: Datos técnicos por patrón y talla)",
       precio_desde_centimos: 1200,
     };
 
-    render(<FichaPatron loaderData={{ patron: patronCompleto }} />);
+    renderizarFicha({ patron: patronCompleto });
 
     // Sin talla elegida: ambas filas en tabla
     expect(screen.getByRole("heading", { level: 2, name: "Detalles del patrón" })).toBeInTheDocument();
@@ -426,7 +453,7 @@ describe("Ficha de patrón (T19 - AC 5.6: Productos relacionados)", () => {
   it("pinta la sección 'También te puede gustar' con hasta 4 tarjetas enlazadas a su ficha", () => {
     const cincoRelacionados = [1, 2, 3, 4, 5].map(crearRelacionado);
 
-    render(<FichaPatron loaderData={{ patron: patronMock, relacionados: cincoRelacionados }} />);
+    renderizarFicha({ patron: patronMock, relacionados: cincoRelacionados });
 
     expect(screen.getByRole("heading", { level: 2, name: "También te puede gustar" })).toBeInTheDocument();
 
@@ -441,7 +468,7 @@ describe("Ficha de patrón (T19 - AC 5.6: Productos relacionados)", () => {
   });
 
   it("no pinta la sección de relacionados cuando la lista está vacía", () => {
-    render(<FichaPatron loaderData={{ patron: patronMock, relacionados: [] }} />);
+    renderizarFicha({ patron: patronMock, relacionados: [] });
 
     expect(screen.queryByRole("heading", { level: 2, name: "También te puede gustar" })).toBeNull();
   });

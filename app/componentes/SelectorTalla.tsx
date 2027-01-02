@@ -12,7 +12,7 @@ interface PropsOpcionTalla {
 
 function OpcionTalla({ nombreGrupo, talla, seleccionada, alSeleccionar }: PropsOpcionTalla): JSX.Element {
   const base =
-    "inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-tarjeta px-4 py-2 text-sm font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-terracota";
+    "relative inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-tarjeta px-4 py-2 text-sm font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-terracota";
   const estado = seleccionada
     ? "border border-terracota bg-terracota text-white shadow-xs"
     : "border border-hilo bg-white text-tinta hover:border-terracota hover:bg-lino hover:text-terracota";

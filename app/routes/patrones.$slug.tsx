@@ -1,7 +1,8 @@
 import { useState, type JSX } from "react";
 import { data, isRouteErrorResponse } from "react-router";
 
-import { Boton, EnlaceBoton } from "~/componentes/Boton";
+import { AccionCompra } from "~/componentes/AccionCompra";
+import { EnlaceBoton } from "~/componentes/Boton";
 import { DatosTecnicos } from "~/componentes/DatosTecnicos";
 import { Etiqueta } from "~/componentes/Etiqueta";
 import { ImagenPatron } from "~/componentes/ImagenPatron";
@@ -107,20 +108,6 @@ function PrecioPatron({
   );
 }
 
-function AccionCompraInformativa(): JSX.Element {
-  return (
-    <div className="space-y-3 pt-1">
-      <Boton type="button" variante="principal" anchoCompleto disabled aria-disabled="true">
-        Añadir al carrito
-      </Boton>
-      <p className="text-center text-sm font-medium text-tinta-suave">Muy pronto podrás comprar aquí</p>
-      <p className="rounded-tarjeta bg-salvia-claro px-4 py-3 text-sm text-tinta">
-        Recibirás el patrón en PDF en tu correo nada más pagar, junto con la factura
-      </p>
-    </div>
-  );
-}
-
 function BloqueCompraPatron({
   patron,
   tallaSeleccionada,
@@ -142,7 +129,7 @@ function BloqueCompraPatron({
         tallaSeleccionada={tallaSeleccionada}
         alSeleccionarTalla={alSeleccionarTalla}
       />
-      <AccionCompraInformativa />
+      <AccionCompra patron={patron} variante={varianteActual} />
     </div>
   );
 }
