@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -168,5 +168,20 @@ describe("AccionCompra (AC 2.1, AC 2.2)", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Ya está en el carrito");
     expect(screen.getByRole("link", { name: "Ver carrito" })).not.toHaveFocus();
+  });
+
+  it("si se quita la variante desde otra pestaña vuelven el botón activo y el mensaje vacío", () => {
+    renderizarAccion(variante38);
+
+    fireEvent.click(screen.getByRole("button", { name: "Añadir al carrito" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Añadido al carrito");
+
+    act(() => {
+      window.localStorage.setItem(CLAVE_CARRITO_LOCALSTORAGE, "[]");
+      window.dispatchEvent(new StorageEvent("storage", { key: CLAVE_CARRITO_LOCALSTORAGE, newValue: "[]" }));
+    });
+
+    expect(screen.getByRole("button", { name: "Añadir al carrito" })).toBeEnabled();
+    expect(screen.getByRole("status")).toHaveTextContent("");
   });
 });

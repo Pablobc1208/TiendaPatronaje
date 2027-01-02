@@ -8,4 +8,5 @@ export default [
   // Muestra de la guía visual para que el PM la apruebe. No se enlaza ni se indexa.
   route("guia-visual", "routes/guia-visual.tsx"),
   route("api/estado", "routes/api.estado.ts"),
+  route("api/carrito/validar", "routes/api.carrito.validar.ts"),
 ] satisfies RouteConfig;

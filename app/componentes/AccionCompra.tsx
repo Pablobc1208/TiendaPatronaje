@@ -127,6 +127,7 @@ export function AccionCompra({ patron, variante }: PropsAccionCompra): JSX.Eleme
   const { hidratado, añadir, estaEnCarrito } = useCarrito();
   const { recienAnadida, marcarRecienAnadida } = useEstadoRecienAnadida(variante?.id);
   const yaEnCarrito = Boolean(variante && hidratado && estaEnCarrito(variante.id));
+  const mostrarRecienAnadida = recienAnadida && yaEnCarrito;
   const alAnadir = (): void => {
     if (variante && añadir(crearLineaCarrito(patron, variante))) marcarRecienAnadida();
   };
@@ -136,10 +137,10 @@ export function AccionCompra({ patron, variante }: PropsAccionCompra): JSX.Eleme
       <ControlCompra
         deshabilitado={!variante || !hidratado}
         yaEnCarrito={yaEnCarrito}
-        recienAnadida={recienAnadida}
+        recienAnadida={mostrarRecienAnadida}
         alAnadir={alAnadir}
       />
-      <MensajeEstado mensaje={obtenerMensajeEstado(variante, recienAnadida, yaEnCarrito)} />
+      <MensajeEstado mensaje={obtenerMensajeEstado(variante, mostrarRecienAnadida, yaEnCarrito)} />
       <AvisoEntrega />
     </div>
   );
