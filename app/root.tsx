@@ -1,6 +1,9 @@
 import type { JSX, ReactNode } from "react";
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
+import { CabeceraTienda } from "~/componentes/CabeceraTienda";
+import { ProveedorCarrito } from "~/lib/carrito-contexto";
+
 import type { Route } from "./+types/root";
 import "./app.css";
 
@@ -39,7 +42,12 @@ export function Layout({ children }: { children: ReactNode }): JSX.Element {
 }
 
 export default function Aplicacion(): JSX.Element {
-  return <Outlet />;
+  return (
+    <ProveedorCarrito>
+      <CabeceraTienda />
+      <Outlet />
+    </ProveedorCarrito>
+  );
 }
 
 interface InformacionError {

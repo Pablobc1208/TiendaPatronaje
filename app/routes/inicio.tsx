@@ -49,7 +49,7 @@ export async function loader({
  */
 function HeroBiografico(): JSX.Element {
   return (
-    <section className="border-b border-hilo pt-4 pb-12 text-center sm:pb-16 sm:text-left">
+    <section className="border-b border-hilo pb-12 text-center sm:pb-16 sm:text-left">
       <h1 className="font-serif text-4xl font-bold tracking-tight text-tinta sm:text-5xl lg:text-6xl">
         Clemen Corbacho Patronaje
       </h1>
